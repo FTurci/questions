@@ -169,6 +169,17 @@ function changed() {
 
 fetch("data.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
   questions = d.questions;
+  // A draft that has already been published (sent to GitHub and now on the site) is done: start fresh.
+  if (!editId && text.value.trim()) {
+    const sent = store(() => localStorage.getItem(KEY + "-sent"));
+    const same = questions.some(q => q.source && q.source.trim() === text.value.trim());
+    if (same || (sent && questions.some(q => q.id === sent))) {
+      store(() => { localStorage.removeItem(KEY); localStorage.removeItem(KEY + "-sent"); });
+      text.value = "";
+      if (!params.get("follows") && !params.get("precedes")) { link = null; store(() => localStorage.removeItem(CKEY)); }
+      status.textContent = "Your last thought is published. This is a fresh page.";
+    }
+  }
   const max = Math.max(0, ...questions.map(q => parseInt(q.id, 10) || 0));
   nextId = String(max + 1).padStart(3, "0");
   if (editId) {
@@ -245,7 +256,8 @@ document.getElementById("go").addEventListener("click", () => {
   const url = `https://github.com/${REPO}/new/main/questions?filename=${encodeURIComponent(`${id}-${slug(text.value)}.md`)}&value=${encodeURIComponent(body)}`;
   window.open(url, "_blank", "noopener");
   dlg.close();
-  status.textContent = "Sent to GitHub. Discard the draft once it is committed.";
+  store(() => localStorage.setItem(KEY + "-sent", id));
+  status.textContent = "Sent to GitHub. Once you commit it there, this page starts fresh next time.";
 });
 document.getElementById("cancel").addEventListener("click", () => dlg.close());
 publish.addEventListener("click", openConfirm);
