@@ -39,6 +39,25 @@ function renderList() {
       el("div", { class: "q-text" }, q.html),
       el("div", { class: "q-meta" }, meta)
     );
+    if (q.correction) {
+      const c = q.correction;
+      const t = el("button", { class: "corr-toggle", type: "button", "aria-expanded": "false" }, "Corrected · show original");
+      const d = el("div", { class: "corr", hidden: "" });
+      d.append(
+        el("div", { class: "diff" }, c.diff),
+        el("p", { class: "corr-meta" }, `Spelling, grammar and punctuation corrected on ${c.date} by `)
+      );
+      d.lastChild.append(authorEl(c.author, c.session), document.createTextNode(`: ${c.change} The original wording is kept unchanged in the record.`));
+      t.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = d.hasAttribute("hidden");
+        d.toggleAttribute("hidden", !open);
+        t.textContent = open ? "Corrected · hide original" : "Corrected · show original";
+        t.setAttribute("aria-expanded", open);
+      });
+      d.addEventListener("click", (e) => e.stopPropagation());
+      li.append(t, d);
+    }
     li.addEventListener("click", () => select(q.id));
     li.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(q.id); }

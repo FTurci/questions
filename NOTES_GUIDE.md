@@ -21,3 +21,21 @@ Each question has **one living note**, `notes/<id>.md`. It is revised in place s
    `change` must be new for every revision; the check rejects a revision without one. `stance` is the note's *current* overall bearing on the question. When it changes, explain why in `change`.
 5. One commit per note revised, with the `change` text as the commit message, e.g. `notes/002: Added Butterfield's reply; stance moves from supportive to mixed.`
 6. Run `python scripts/build.py` to check that it builds.
+
+# Correcting questions
+
+Questions are Francesco Turci's own words; their files in `questions/` are never changed. Spelling, grammar and punctuation are fixed in a separate, tracked layer:
+
+1. For a question without a file in `corrections/`, check its text. If it has spelling, grammar or punctuation errors, add `corrections/<id>.md`:
+   ```
+   ---
+   date: YYYY-MM-DD
+   author: Claude (Anthropic)
+   session: <link to this session>
+   change: The corrections made, briefly (e.g. Hyphenated "ill-defined"; lower-case "incompatible" mid-sentence.)
+   ---
+   The full corrected text of the question.
+   ```
+2. Fix **only** clear errors of spelling, grammar and punctuation. Do not rephrase, tighten, change word choice, tone or meaning, or "improve" style. When unsure, leave it. If there are no errors, add no file.
+3. A correction is written once and never changed. The check rejects one that changes too much of the text.
+4. The site shows the corrected text, marked "Corrected", with a word-by-word comparison against the original.

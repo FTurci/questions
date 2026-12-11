@@ -2,6 +2,9 @@
 
 - Questions (questions/) are written by the site owner and never changed:
   existing files may not be modified, renamed or deleted.
+- Corrections (corrections/<id>.md) fix only spelling, grammar and
+  punctuation of a question. They are added once, never changed, must match
+  an existing question, and must keep at least MIN_SIMILARITY of its characters.
 - Notes (notes/<id>.md) are living documents. They may be revised, but never
   deleted, and every revision must say what changed (a new `change` line and
   an `updated` date), name its author and give a valid stance.
@@ -14,10 +17,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from build import STANCES, parse, split  # noqa: E402
+from build import STANCES, parse, similarity, split  # noqa: E402
 
 QUESTION_AUTHOR = "Francesco Turci"
 NOTE = re.compile(r"^notes/\d+\.md$")
+CORRECTION = re.compile(r"^corrections/(\d+)\.md$")
+MIN_SIMILARITY = 0.93
 
 
 def old_meta(base, path):
@@ -39,6 +44,22 @@ def main(base, head):
                 continue
             if parse(path)[0].get("author") != QUESTION_AUTHOR:
                 errors.append(f"{path}: questions must be authored by {QUESTION_AUTHOR}")
+        elif CORRECTION.match(path):
+            if status != "A":
+                errors.append(f"{path}: corrections are added once and never changed or deleted")
+                continue
+            qid = CORRECTION.match(path).group(1)
+            qs = [q for q in Path("questions").glob("*.md") if parse(q)[0].get("id") == qid]
+            if not qs:
+                errors.append(f"{path}: no question with id {qid}")
+                continue
+            meta, body = parse(path)
+            for field in ("date", "author", "change"):
+                if not meta.get(field):
+                    errors.append(f"{path}: missing '{field}'")
+            ratio = similarity(parse(qs[0])[1], body)
+            if ratio < MIN_SIMILARITY:
+                errors.append(f"{path}: changes too much of the question ({ratio:.0%} similar, minimum {MIN_SIMILARITY:.0%}); corrections may only fix spelling, grammar and punctuation")
         elif NOTE.match(path):
             if status == "D":
                 errors.append(f"{path}: notes can be revised but not deleted")

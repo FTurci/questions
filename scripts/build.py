@@ -105,6 +105,29 @@ def history(rel, current_text):
     return versions
 
 
+def similarity(a, b):
+    """Character-level similarity of two texts (1.0 = identical)."""
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def correction(qid, original):
+    """Spelling/grammar/punctuation correction for a question, if any."""
+    cf = ROOT / "corrections" / f"{qid}.md"
+    if not cf.exists():
+        return None
+    meta, body = parse(cf)
+    diff, _, _ = _words(original, body)
+    return {
+        "html": markdown.markdown(body),
+        "date": meta.get("date", ""),
+        "author": meta.get("author", ""),
+        "session": meta.get("session", ""),
+        "change": meta.get("change", ""),
+        "diff": diff,
+        "file": str(cf.relative_to(ROOT)),
+    }
+
+
 def build(out):
     questions = []
     for qf in sorted((ROOT / "questions").glob("*.md")):
@@ -129,11 +152,14 @@ def build(out):
                 "file": str(nf.relative_to(ROOT)),
                 "history": list(reversed(history(str(nf.relative_to(ROOT)), text))),
             }
+        corr = correction(qid, body)
         questions.append({
             "id": qid,
             "author": meta["author"],
             "date": meta["date"],
-            "html": markdown.markdown(body),
+            "html": corr["html"] if corr else markdown.markdown(body),
+            "original_html": markdown.markdown(body),
+            "correction": corr,
             "file": str(qf.relative_to(ROOT)),
             "note": note,
         })
