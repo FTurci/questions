@@ -169,6 +169,12 @@ function renderNote(n) {
 function select(id, push = true) {
   const q = questions.find((x) => x.id === id);
   if (!q) return;
+  if (q.binned) {
+    panel.innerHTML = "";
+    panel.append(el("p", { class: "placeholder" }, `No. ${q.id} is in the bin (since ${q.binned}). `));
+    panel.lastChild.append(el("a", { href: "bin.html" }, "Open the bin"));
+    return;
+  }
   list.querySelectorAll(".q").forEach((li) => li.setAttribute("aria-current", li.dataset.id === id));
   if (push) history.replaceState(null, "", `#q${id}`);
 

@@ -142,7 +142,7 @@ def load_note(nf):
     }
 
 
-def chains(questions, order):
+def chains(questions, order, all_ids=frozenset()):
     """Group linked thoughts into chains and attach chain notes from chains/."""
     by_id = {q["id"]: q for q in questions}
     group = {i: i for i in by_id}
@@ -165,13 +165,12 @@ def chains(questions, order):
         result.append({"id": ms[0], "thoughts": ms, "note": None})
     for cf in sorted((ROOT / "chains").glob("*.md")):
         note = load_note(cf)
-        unknown = [t for t in note["thoughts"] if t not in by_id]
+        unknown = [t for t in note["thoughts"] if t not in by_id and t not in all_ids]
         if unknown or not note["thoughts"]:
             sys.exit(f"{cf}: 'thoughts' must list existing thoughts (unknown: {unknown})")
-        chain = next(c for c in result if note["thoughts"][0] in c["thoughts"]) if any(
-            note["thoughts"][0] in c["thoughts"] for c in result) else None
+        chain = next((c for c in result if set(note["thoughts"]) & set(c["thoughts"])), None)
         if chain is None:
-            sys.exit(f"{cf}: its thoughts are not linked into a chain")
+            continue  # the chain came apart (e.g. thoughts were binned); the note stays in the record
         if chain["note"] is None or note["updated"] > chain["note"]["updated"]:
             chain["note"] = note
     for c in result:
@@ -210,7 +209,7 @@ def ids(value):
     return [v.strip().strip('"') for v in value.strip("[]").split(",") if v.strip()]
 
 
-def link(questions):
+def link(questions, binned=frozenset()):
     """Turn `follows`/`precedes` fields into a graph and a threaded reading order.
 
     `follows: 001` means this thought builds on 001; `precedes: 002` means it is
@@ -221,10 +220,14 @@ def link(questions):
     parents = {q["id"]: set() for q in questions}
     for q in questions:
         for p in q.pop("_follows"):
+            if p in binned:
+                continue  # links to binned thoughts are dropped
             if p not in by_id:
                 sys.exit(f"{q['file']}: follows unknown question {p}")
             parents[q["id"]].add(p)
         for c in q.pop("_precedes"):
+            if c in binned:
+                continue
             if c not in by_id:
                 sys.exit(f"{q['file']}: precedes unknown question {c}")
             parents[c].add(q["id"])
@@ -286,6 +289,7 @@ def build(out):
             "source": body,
             "source_follows": meta.get("follows", ""),
             "source_precedes": meta.get("precedes", ""),
+            "binned": meta.get("binned", ""),
             "edited": versions[0]["updated"] if len(versions) > 1 else "",
             "versions": versions,
             "file": str(qf.relative_to(ROOT)),
@@ -293,8 +297,14 @@ def build(out):
             "_follows": ids(meta.get("follows", "")),
             "_precedes": ids(meta.get("precedes", "")),
         })
-    order = link(questions)
-    chain_list = chains(questions, order)
+    active = [q for q in questions if not q["binned"]]
+    binned = {q["id"] for q in questions if q["binned"]}
+    for q in questions:
+        if q["binned"]:
+            q.pop("_follows"); q.pop("_precedes")
+            q["follows"], q["followed_by"] = [], []
+    order = link(active, binned)
+    chain_list = chains(active, order, {q["id"] for q in questions})
 
     out.mkdir(parents=True, exist_ok=True)
     for f in (ROOT / "site").iterdir():

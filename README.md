@@ -36,6 +36,10 @@ See [NOTES_GUIDE.md](NOTES_GUIDE.md). A scheduled task checks every morning: it 
 
 Select it on the site and click **Edit** (next to its date). The writing page opens with your text and its links ("Follows", "Leads to"), which you can change to move the thought within or between chains. **Save** copies the revised file and opens GitHub's editor for it: select all, paste, and commit. The earlier version stays in the history.
 
+## Binning a thought
+
+In edit mode, **Bin this thought** adds a `binned: <date>` line to its file (the same copy, paste and commit). The thought and its note leave the site and appear on the **Bin** page (`bin.html`, linked in the footer). Thoughts that followed it are unlinked from it, and a chain note whose chain has come apart is hidden. Nothing is deleted: **Restore** on the Bin page removes the line again, and the thought comes back with its note and links.
+
 ## Building locally
 
 ```bash

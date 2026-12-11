@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.masthead { max-width: 720px; }
+.bin { max-width: 720px; margin: 0 auto; padding: 16px 24px 48px; }
+.bin-item { border-top: 1px solid var(--rule); padding: 20px 0; }
+.bin-item:last-child { border-bottom: 1px solid var(--rule); }
+.bin-text { font-family: var(--serif); font-size: 1.2rem; line-height: 1.55; color: var(--muted); }
+.bin-text p { margin: 0 0 0.5em; }
+.bin-meta { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+.bin details { margin-top: 10px; font-size: 0.9rem; }
+.bin summary { cursor: pointer; color: var(--accent); font-size: 0.82rem; }
+.bin details .note-body { margin-top: 10px; }
+@media (max-width: 820px) { .bin { padding: 12px 16px 32px; } }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <h1>Bin</h1>
+  <p class="byline">Thoughts set aside, with their notes. Nothing here is deleted; restore anything with one edit. <a href="./">Back to questions</a></p>
+</header>
+<main class="bin" id="bin"><p class="placeholder">Loading…</p></main>
+<script>
+const box = document.getElementById("bin");
+fetch("data.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
+  const items = d.questions.filter(q => q.binned).sort((a, b) => b.binned.localeCompare(a.binned));
+  box.innerHTML = "";
+  if (!items.length) { box.innerHTML = '<p class="placeholder">The bin is empty.</p>'; return; }
+  items.forEach(q => {
+    const item = document.createElement("article");
+    item.className = "bin-item";
+    item.innerHTML = `<div class="bin-text"></div><p class="bin-meta">No. ${q.id} · written ${q.date} · binned ${q.binned} · <a href="write.html?edit=${q.id}">Restore</a></p>`;
+    item.querySelector(".bin-text").innerHTML = q.html;
+    if (q.note) {
+      const det = document.createElement("details");
+      det.innerHTML = `<summary>Note (updated ${q.note.updated})</summary><div class="note-body"></div>`;
+      det.querySelector(".note-body").innerHTML = q.note.html;
+      item.append(det);
+    }
+    box.append(item);
+  });
+}).catch(() => { box.innerHTML = '<p class="placeholder">Could not load the bin.</p>'; });
+</script>
+</body>
+</html>

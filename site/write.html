@@ -60,6 +60,7 @@ dialog button.go { background: var(--accent); border-color: var(--accent); color
   <span id="status">Draft saved on this device</span>
   <span id="count">0 words</span>
   <button id="clear" type="button">Discard draft</button>
+  <button id="binbtn" type="button" hidden>Bin this thought</button>
   <a href="./">Back to questions</a>
   <button id="publish" class="publish" type="button" disabled>Publish… <span aria-hidden="true">(⌘/Ctrl + Enter)</span></button>
 </div>
@@ -84,7 +85,8 @@ const params = new URLSearchParams(location.search);
 const editId = /^\d+$/.test(params.get("edit") || "") ? params.get("edit") : null;
 const KEY = editId ? `questions-edit-${editId}` : "questions-draft";
 const CKEY = "questions-draft-link";
-let nextId = null, editing = null, questions = [];
+let nextId = null, editing = null, questions = [], action = null;
+const binbtn = document.getElementById("binbtn");
 
 function store(fn) { try { return fn(); } catch (e) { return null; } }
 text.value = store(() => localStorage.getItem(KEY)) || "";
@@ -124,7 +126,9 @@ function showContext() {
   const box = document.getElementById("context");
   box.innerHTML = "";
   if (editing) {
-    box.append(document.createTextNode(`Editing No. ${editing.id}. Every version is kept.`));
+    box.append(document.createTextNode(editing.binned
+      ? `No. ${editing.id} is in the bin (since ${editing.binned}). Restore it from the bar below.`
+      : `Editing No. ${editing.id}. Every version is kept.`));
     const links = document.createElement("div");
     links.className = "links";
     links.innerHTML = '<label>Follows <input id="f-follows" placeholder="e.g. 001" spellcheck="false"></label>' +
@@ -173,6 +177,8 @@ fetch("data.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
     document.title = `Edit No. ${editId}`;
     publish.firstChild.textContent = "Save… ";
     document.getElementById("clear").textContent = "Undo my changes";
+    binbtn.hidden = false;
+    binbtn.textContent = editing.binned ? "Restore from the bin" : "Bin this thought";
     if (!text.value) text.value = editing.source;
   }
   showContext();
@@ -186,6 +192,8 @@ function slug(s) {
 
 function openConfirm() {
   if (publish.disabled) return;
+  action = null;
+  document.getElementById("go").textContent = editing ? "Copy and open GitHub" : "Open GitHub";
   document.getElementById("preview").textContent = text.value.trim();
   if (editing) {
     document.getElementById("confirm-title").textContent = `Save changes to No. ${editing.id}`;
@@ -197,10 +205,26 @@ function openConfirm() {
   dlg.showModal();
 }
 
+binbtn.addEventListener("click", () => {
+  if (!editing) return;
+  action = editing.binned ? "restore" : "bin";
+  document.getElementById("preview").textContent = editing.source.trim();
+  document.getElementById("confirm-title").textContent = action === "bin" ? `Bin No. ${editing.id}` : `Restore No. ${editing.id}`;
+  document.getElementById("confirm-text").innerHTML = action === "bin"
+    ? "The thought and its note leave the site and go to the <strong>Bin</strong> page. Thoughts that follow it are unlinked from it. Nothing is deleted, and you can restore it later. The file will be copied: on GitHub, select all, paste, and press <strong>Commit changes</strong>."
+    : "The thought returns to the site with its note. Its old links come back too, if the thoughts they point to are still there. The file will be copied: on GitHub, select all, paste, and press <strong>Commit changes</strong>.";
+  document.getElementById("go").textContent = "Copy and open GitHub";
+  dlg.showModal();
+});
+
 async function save() {
   const f = fields();
   const rel = (f.follows ? `follows: "${f.follows}"\n` : "") + (f.precedes ? `precedes: "${f.precedes}"\n` : "");
-  const file = `---\nid: "${editing.id}"\nauthor: ${editing.author}\ndate: ${editing.date}\n${rel}---\n${text.value.trim()}\n`;
+  const today = new Date().toISOString().slice(0, 10);
+  const binned = action === "bin" ? today : action === "restore" ? "" : editing.binned;
+  const body = action ? editing.source.trim() : text.value.trim();
+  const keepLinks = action ? (editing.source_follows ? `follows: "${editing.source_follows}"\n` : "") + (editing.source_precedes ? `precedes: "${editing.source_precedes}"\n` : "") : rel;
+  const file = `---\nid: "${editing.id}"\nauthor: ${editing.author}\ndate: ${editing.date}\n${keepLinks}${binned ? `binned: ${binned}\n` : ""}---\n${body}\n`;
   let copied = false;
   try { await navigator.clipboard.writeText(file); copied = true; } catch (e) {}
   if (!copied) {
