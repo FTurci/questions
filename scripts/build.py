@@ -32,6 +32,8 @@ def build(out):
     for qf in sorted((ROOT / "questions").glob("*.md")):
         meta, body = parse(qf)
         qid = meta["id"]
+        if any(q["id"] == qid for q in questions):
+            sys.exit(f"{qf}: duplicate question id {qid}")
         notes = []
         for nf in sorted((ROOT / "notes" / qid).glob("*.md")):
             nmeta, nbody = parse(nf)

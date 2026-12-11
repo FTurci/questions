@@ -8,7 +8,9 @@ Open questions by **Francesco Turci**, each with a note by **Claude** that grows
 
 ## Adding a question
 
-Create `questions/NNN-short-slug.md`:
+The easiest way is the writing page at `/write.html` (linked as "Write" in the footer). It is a blank, full-screen page that saves your draft in the browser as you type. When you publish, it opens GitHub with the file already filled in; press **Commit changes** to publish.
+
+Or create the file by hand: Create `questions/NNN-short-slug.md`:
 
 ```markdown
 ---

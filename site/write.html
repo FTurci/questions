@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Write a question</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root { --bg: #f7f5f0; --ink: #1d1c1a; --muted: #8a857c; --accent: #2f4a6d; --rule: #e2ddd3; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #161514; --ink: #ece8e1; --muted: #8f897f; --accent: #9db8db; --rule: #34312d; }
+}
+:root[data-theme="dark"] { --bg: #161514; --ink: #ece8e1; --muted: #8f897f; --accent: #9db8db; --rule: #34312d; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Inter", system-ui, sans-serif; display: flex; flex-direction: column; }
+textarea {
+  flex: 1; width: 100%; max-width: 680px; margin: 0 auto; padding: 18vh 16px 30vh;
+  border: 0; outline: 0; resize: none; background: transparent; color: var(--ink);
+  font-family: "Newsreader", Georgia, serif; font-size: 1.45rem; line-height: 1.65;
+  caret-color: var(--accent);
+}
+textarea::placeholder { color: var(--muted); font-style: italic; }
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 12px 20px;
+  align-items: center; justify-content: center; padding: 14px 16px 18px; font-size: 0.85rem; color: var(--muted);
+  background: linear-gradient(transparent, var(--bg) 40%); transition: opacity 0.6s;
+}
+body.typing .bar { opacity: 0; pointer-events: none; }
+.bar a, .bar button { color: var(--muted); background: none; border: 0; font: inherit; cursor: pointer; padding: 4px 2px; text-decoration: none; }
+.bar a:hover, .bar button:hover { color: var(--ink); }
+.bar .publish { color: var(--accent); font-weight: 500; }
+.bar .publish:disabled { opacity: 0.4; cursor: default; }
+dialog { border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); color: var(--ink); max-width: min(520px, calc(100vw - 32px)); padding: 24px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+dialog h2 { font-family: "Newsreader", Georgia, serif; font-weight: 400; margin: 0 0 10px; }
+dialog p { line-height: 1.5; font-size: 0.92rem; }
+dialog blockquote { font-family: "Newsreader", Georgia, serif; font-size: 1.1rem; margin: 12px 0; padding-left: 14px; border-left: 2px solid var(--rule); white-space: pre-wrap; }
+dialog .actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+dialog button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
+dialog button.go { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+</style>
+</head>
+<body>
+<textarea id="text" placeholder="A question…" autofocus spellcheck="true" aria-label="Your question"></textarea>
+<div class="bar">
+  <span id="status">Draft saved on this device</span>
+  <span id="count">0 words</span>
+  <button id="clear" type="button">Discard draft</button>
+  <a href="./">Back to questions</a>
+  <button id="publish" class="publish" type="button" disabled>Publish… <span aria-hidden="true">(⌘/Ctrl + Enter)</span></button>
+</div>
+<dialog id="confirm">
+  <h2 id="confirm-title">Publish question</h2>
+  <blockquote id="preview"></blockquote>
+  <p>Once published, the question can't be edited, so it stays exactly as written. GitHub will open with the file ready; press <strong>Commit changes</strong> there to publish.</p>
+  <div class="actions">
+    <button type="button" id="cancel">Keep writing</button>
+    <button type="button" class="go" id="go">Open GitHub</button>
+  </div>
+</dialog>
+<script>
+const REPO = "FTurci/questions";
+const AUTHOR = "Francesco Turci";
+const KEY = "questions-draft";
+const text = document.getElementById("text");
+const count = document.getElementById("count");
+const status = document.getElementById("status");
+const publish = document.getElementById("publish");
+const dlg = document.getElementById("confirm");
+let nextId = null;
+
+function store(fn) { try { return fn(); } catch (e) { return null; } }
+text.value = store(() => localStorage.getItem(KEY)) || "";
+
+function update() {
+  const words = text.value.trim() ? text.value.trim().split(/\s+/).length : 0;
+  count.textContent = `${words} word${words === 1 ? "" : "s"}`;
+  publish.disabled = !words;
+  const ok = store(() => (localStorage.setItem(KEY, text.value), true));
+  status.textContent = ok ? "Draft saved on this device" : "Draft not saved (storage unavailable)";
+}
+update();
+
+let idle;
+text.addEventListener("input", () => {
+  update();
+  document.body.classList.add("typing");
+  clearTimeout(idle);
+  idle = setTimeout(() => document.body.classList.remove("typing"), 2500);
+});
+document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
+
+fetch("data.json").then(r => r.json()).then(d => {
+  const max = Math.max(0, ...d.questions.map(q => parseInt(q.id, 10) || 0));
+  nextId = String(max + 1).padStart(3, "0");
+}).catch(() => {});
+
+function slug(s) {
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9\s-]/g, "").trim().split(/\s+/).slice(0, 6).join("-") || "question";
+}
+
+function openConfirm() {
+  if (publish.disabled) return;
+  document.getElementById("preview").textContent = text.value.trim();
+  document.getElementById("confirm-title").textContent = nextId ? `Publish question No. ${nextId}` : "Publish question";
+  dlg.showModal();
+}
+
+document.getElementById("go").addEventListener("click", () => {
+  const id = nextId || prompt("Number for this question (e.g. 003):", "");
+  if (!id) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const body = `---\nid: "${id}"\nauthor: ${AUTHOR}\ndate: ${today}\n---\n${text.value.trim()}\n`;
+  const url = `https://github.com/${REPO}/new/main/questions?filename=${encodeURIComponent(`${id}-${slug(text.value)}.md`)}&value=${encodeURIComponent(body)}`;
+  window.open(url, "_blank", "noopener");
+  dlg.close();
+  status.textContent = "Sent to GitHub. Discard the draft once it is committed.";
+});
+document.getElementById("cancel").addEventListener("click", () => dlg.close());
+publish.addEventListener("click", openConfirm);
+document.addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); openConfirm(); }
+});
+document.getElementById("clear").addEventListener("click", () => {
+  if (text.value && !confirm("Discard this draft?")) return;
+  text.value = ""; update(); text.focus();
+});
+</script>
+</body>
+</html>
