@@ -12,6 +12,23 @@ let questions = [];
 let order = [];
 let chains = [];
 let view = "thought";
+let mode = "read";
+const indexList = document.getElementById("index-list");
+const searchBox = document.getElementById("search");
+const searchEmpty = document.getElementById("search-empty");
+
+// Small per-viewer preferences (which chains are open, whether notes start open).
+function pref(key, fallback) {
+  try { const v = localStorage.getItem("q-" + key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
+}
+function setPref(key, value) {
+  try { localStorage.setItem("q-" + key, JSON.stringify(value)); } catch (e) {}
+}
+const openChains = new Set(pref("open-chains", []));
+let noteOpen = pref("note-open", false);
+let historyOpen = pref("history-open", false);
+
+function plain(html) { return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(); }
 
 function excerpt(q, n = 9) {
   const words = q.html.replace(/<[^>]+>/g, "").trim().split(/\s+/);
@@ -37,23 +54,124 @@ function chip(stance) {
 }
 
 function renderList() {
-  let group = null, groupId = null;
+  list.innerHTML = "";
+  let group = null, groupId = null, parts = [];
+  const finish = () => {
+    if (!group || parts.length < 2) return;
+    const cid = groupId, g = group, n = parts.length;
+    const more = el("button", { type: "button", class: "chain-toggle" });
+    const sync = () => {
+      const open = openChains.has(cid);
+      g.classList.toggle("collapsed", !open);
+      more.textContent = open ? "Collapse chain" : `+ ${n - 1} more in this chain`;
+      more.setAttribute("aria-expanded", open);
+    };
+    more.addEventListener("click", () => {
+      openChains.has(cid) ? openChains.delete(cid) : openChains.add(cid);
+      setPref("open-chains", [...openChains]);
+      sync();
+    });
+    g.sync = sync;
+    g.append(more);
+    sync();
+  };
   order.forEach(({ id }) => {
     const q = questions.find((x) => x.id === id);
     const gid = q.chain || q.id;
     if (gid !== groupId) {
-      group = el("li", { class: q.chain ? "group chain" : "group" });
+      finish();
+      group = el("li", { class: q.chain ? "group chain" : "group", "data-group": gid });
       list.append(group);
       groupId = gid;
+      parts = [];
     }
-    const part = el("div", { class: "q", tabindex: "0", role: "button", "data-id": q.id, "aria-label": `No. ${q.id}` });
+    const part = el("div", { class: `q${parts.length ? " rest" : ""}`, tabindex: "0", role: "button", "data-id": q.id, "aria-label": `No. ${q.id}` });
     part.append(el("span", { class: "q-num", "aria-hidden": "true" }, q.id), el("div", { class: "q-text" }, q.html));
     part.addEventListener("click", () => select(q.id));
     part.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(q.id); }
     });
     group.append(part);
+    parts.push(q.id);
   });
+  finish();
+}
+
+// Index: one line per thought, grouped by chain. Also used for search results.
+function indexRow(q, extra) {
+  const row = el("li", { class: "index-row", tabindex: "0", role: "button", "data-id": q.id });
+  row.append(
+    el("span", { class: "q-num" }, q.id),
+    el("span", { class: "index-text" }, excerpt(q, 14)),
+    q.note ? chip(q.note.stance) : el("span", { class: "mark none", title: "No note yet" })
+  );
+  if (extra) row.append(el("span", { class: "index-extra" }, extra));
+  row.addEventListener("click", () => select(q.id));
+  row.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(q.id); }
+  });
+  return row;
+}
+
+function renderIndex(matches) {
+  indexList.innerHTML = "";
+  let groupId = null;
+  order.forEach(({ id, depth }) => {
+    const q = questions.find((x) => x.id === id);
+    if (matches && !matches.has(id)) return;
+    const gid = q.chain || q.id;
+    if (q.chain && gid !== groupId && !matches) {
+      const c = chains.find((x) => x.id === q.chain);
+      indexList.append(el("li", { class: "index-head" }, `Chain · ${c.thoughts.length} thoughts`));
+    }
+    groupId = gid;
+    const row = indexRow(q, matches ? matches.get(id) : "");
+    if (q.chain && !matches) row.classList.add("in-chain");
+    indexList.append(row);
+  });
+  markCurrent();
+}
+
+function search(query) {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return null;
+  const hits = new Map();
+  order.forEach(({ id }) => {
+    const q = questions.find((x) => x.id === id);
+    const chain = chains.find((c) => c.id === q.chain);
+    const fields = [
+      ["", plain(q.html)],
+      ["in its note", q.note ? plain(q.note.summary + " " + q.note.html) : ""],
+      ["in the chain note", chain && chain.note ? plain(chain.note.summary + " " + chain.note.html) : ""],
+    ];
+    const all = fields.map((f) => f[1].toLowerCase()).join(" ");
+    if (!terms.every((t) => all.includes(t))) return;
+    const where = fields.filter((f) => terms.some((t) => f[1].toLowerCase().includes(t))).map((f) => f[0]).filter(Boolean);
+    hits.set(id, plain(q.html).toLowerCase().includes(terms[0]) ? "" : where.length ? `found ${where[0]}` : "");
+  });
+  return hits;
+}
+
+function showMode() {
+  const q = searchBox.value.trim();
+  const hits = search(q);
+  document.querySelectorAll(".mode").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === mode && !hits)));
+  if (hits) {
+    list.hidden = true;
+    indexList.hidden = !hits.size;
+    searchEmpty.hidden = !!hits.size;
+    renderIndex(hits);
+    return;
+  }
+  searchEmpty.hidden = true;
+  list.hidden = mode !== "read";
+  indexList.hidden = mode !== "index";
+  if (mode === "index") renderIndex(null);
+}
+
+function markCurrent() {
+  const id = (location.hash.match(/^#q(\w+)/) || [])[1];
+  document.querySelectorAll(".q, .index-row").forEach((e) => e.setAttribute("aria-current", String(e.dataset.id === id)));
 }
 
 function renderHistory(h) {
@@ -150,6 +268,19 @@ function renderThoughtMeta(q) {
   return wrap;
 }
 
+function collapsible(label, openLabel, isOpen, onToggle, body) {
+  const t = el("button", { class: "toggle", type: "button", "aria-expanded": String(isOpen) }, isOpen ? openLabel : label);
+  body.hidden = !isOpen;
+  t.addEventListener("click", () => {
+    const open = body.hidden;
+    body.hidden = !open;
+    t.textContent = open ? openLabel : label;
+    t.setAttribute("aria-expanded", open);
+    onToggle(open);
+  });
+  return t;
+}
+
 function renderNote(n) {
   const meta = el("div", { class: "note-meta" });
   meta.append(
@@ -160,10 +291,22 @@ function renderNote(n) {
   );
   panel.append(meta);
   if (n.summary) panel.append(el("p", { class: "summary" }, n.summary));
-  panel.append(el("div", { class: "note-body" }, n.html));
+
+  const body = el("div", { class: "note-body" }, n.html);
+  panel.append(collapsible("Read the note", "Hide the note", noteOpen, (o) => setPref("note-open", (noteOpen = o)), body), body);
+
   const h = renderHistory(n.history);
   h.append(el("a", { class: "src", href: `${REPO}/commits/main/${n.file}` }, "Full record on GitHub"));
-  panel.append(h);
+  const head = el("div", { class: "history-head" });
+  const strip = h.querySelector(".strip");
+  const label = `Change history · ${n.history.length} version${n.history.length === 1 ? "" : "s"}`;
+  head.append(collapsible(label, label, historyOpen, (o) => setPref("history-open", (historyOpen = o)), h));
+  if (strip) head.append(strip);
+  h.querySelector("h3").remove();
+  const wrap = el("section", { class: "history" });
+  wrap.append(head, h);
+  h.className = "history-body";
+  panel.append(wrap);
 }
 
 function select(id, push = true) {
@@ -175,8 +318,15 @@ function select(id, push = true) {
     panel.lastChild.append(el("a", { href: "bin.html" }, "Open the bin"));
     return;
   }
-  list.querySelectorAll(".q").forEach((li) => li.setAttribute("aria-current", li.dataset.id === id));
   if (push) history.replaceState(null, "", `#q${id}`);
+  else if (location.hash !== `#q${id}`) history.replaceState(null, "", `#q${id}`);
+  markCurrent();
+  if (q.chain && !openChains.has(q.chain) && list.querySelector(`[data-id="${id}"]`).classList.contains("rest")) {
+    openChains.add(q.chain);
+    setPref("open-chains", [...openChains]);
+    const g = list.querySelector(`[data-group="${q.chain}"]`);
+    if (g && g.sync) g.sync();
+  }
 
   panel.innerHTML = "";
   const chain = chains.find((c) => c.id === q.chain);
@@ -213,7 +363,18 @@ fetch("data.json", { cache: "no-cache" })
     order = data.order;
     chains = data.chains || [];
     renderList();
+    showMode();
     const m = location.hash.match(/^#q(\w+)/);
     if (m) select(m[1], false);
   })
   .catch(() => (panel.innerHTML = '<p class="placeholder">Could not load the questions.</p>'));
+
+document.querySelectorAll(".mode").forEach((b) => b.addEventListener("click", () => {
+  mode = b.dataset.mode;
+  searchBox.value = "";
+  setPref("mode", mode);
+  showMode();
+}));
+mode = pref("mode", "read");
+let searchTimer;
+searchBox.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(showMode, 120); });

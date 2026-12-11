@@ -132,3 +132,38 @@ a { color: var(--accent); }
 .versions { list-style: none; margin: 8px 0 0; padding: 0; }
 .versions li { padding: 8px 0; border-top: 1px solid var(--rule); }
 .versions .diff { font-family: var(--serif); font-size: 0.95rem; }
+
+/* Toolbar: search and Read / Index */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 0 0 14px; }
+#search { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 0.9rem; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--rule); padding: 6px 2px; }
+#search:focus { outline: none; border-bottom-color: var(--accent); }
+#search::placeholder { color: var(--muted); }
+.modes { display: flex; gap: 2px; }
+.mode { background: none; border: 0; border-bottom: 2px solid transparent; padding: 4px 8px; font: inherit; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+.mode:hover { color: var(--ink); }
+.mode[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
+
+/* Collapsible chains */
+.group.collapsed .q.rest { display: none; }
+.chain-toggle { display: block; margin: 2px 0 0 44px; background: none; border: 0; padding: 2px 0; font: inherit; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+.chain-toggle:hover { color: var(--accent); }
+
+/* Index and search results */
+.index { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.index-head { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 14px 0 4px 12px; }
+.index-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 14px; gap: 0 8px; align-items: baseline; padding: 8px 12px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.index-row:hover { background: color-mix(in srgb, var(--sel) 55%, transparent); }
+.index-row[aria-current="true"] { background: var(--sel); }
+.index-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.index-row.in-chain { padding-left: 24px; }
+.index-row .q-num { position: static; }
+.index-text { font-family: var(--serif); font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.index-extra { grid-column: 2; font-size: 0.75rem; color: var(--muted); }
+.mark.none { background: transparent; border: 1px solid var(--rule); box-sizing: border-box; }
+
+/* Collapsible note and history */
+.note-body { margin-top: 8px; }
+.history-head { display: flex; flex-direction: column; gap: 10px; }
+.history-head .strip { margin: 0; }
+.history-body { margin-top: 16px; }
+.history-head .toggle { align-self: flex-start; }

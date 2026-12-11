@@ -17,7 +17,16 @@
 </header>
 <main class="layout">
   <section class="questions" aria-label="Questions">
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Search thoughts and notes" aria-label="Search thoughts and notes" autocomplete="off">
+      <div class="modes" role="tablist" aria-label="View">
+        <button type="button" role="tab" class="mode" data-mode="read" aria-selected="true">Read</button>
+        <button type="button" role="tab" class="mode" data-mode="index" aria-selected="false">Index</button>
+      </div>
+    </div>
     <ol id="question-list"></ol>
+    <ol id="index-list" class="index" hidden></ol>
+    <p id="search-empty" class="placeholder" hidden>Nothing matches.</p>
   </section>
   <aside class="notes" id="notes" aria-live="polite">
     <p class="placeholder">Select a question to see its note.</p>
