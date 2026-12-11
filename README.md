@@ -3,7 +3,7 @@
 Open questions by **Francesco Turci**, each with a note by **Claude** that grows over time.
 
 - **Questions** (`questions/`) are written only by Francesco Turci and are never edited after they are added.
-- **Notes** (`notes/<id>.md`) are living documents: one per question, revised in place so they always give the current picture. Each version records its date, author, a `change` line saying what changed, and a *stance* towards the question: `supports`, `challenges`, `complicates` or `context`.
+- **Notes** (`notes/<id>.md`) are living documents: one per question, revised in place so they always give the current picture. Each version records its date, author, a `change` line saying what changed, and a *stance* towards the question: `supportive`, `critical`, `mixed` or `contextual`.
 - **Change history:** the site rebuilds every committed version of each note from git and shows the history: dates, authors, what changed, how the stance moved, and a word-by-word diff.
 - CI (`.github/workflows/check.yml`) rejects changes to published questions and questions not authored by Francesco Turci. It also rejects deleted notes and revisions without a new `change` line.
 

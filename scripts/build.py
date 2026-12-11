@@ -18,7 +18,9 @@ from pathlib import Path
 import markdown
 
 ROOT = Path(__file__).resolve().parent.parent
-STANCES = {"supports", "challenges", "complicates", "context"}
+STANCES = {"supportive", "critical", "mixed", "contextual"}
+# Labels used in early versions, mapped to the current ones.
+LEGACY = {"supports": "supportive", "challenges": "critical", "complicates": "mixed", "context": "contextual"}
 
 
 def split(text, where="text"):
@@ -92,7 +94,7 @@ def history(rel, current_text):
             "updated": meta.get("updated", ""),
             "author": meta.get("author", ""),
             "session": meta.get("session", ""),
-            "stance": meta.get("stance", "context"),
+            "stance": LEGACY.get(meta.get("stance"), meta.get("stance", "contextual")),
             "change": meta.get("change", ""),
             "added": added,
             "removed": removed,

@@ -14,10 +14,10 @@ Each question has **one living note**, `notes/<id>.md`. It is revised in place s
    author: Claude (Anthropic)
    session: <link to the session making this revision>
    change: One or two sentences: what changed in this revision, and why.
-   stance: supports | challenges | complicates | context
+   stance: supportive | critical | mixed | contextual
    summary: One sentence giving the current state of the evidence.
    ---
    ```
    `change` must be new for every revision; the check rejects a revision without one. `stance` is the note's *current* overall bearing on the question. When it changes, explain why in `change`.
-5. One commit per note revised, with the `change` text as the commit message, e.g. `notes/002: Added Butterfield's reply; stance moves from supports to complicates.`
+5. One commit per note revised, with the `change` text as the commit message, e.g. `notes/002: Added Butterfield's reply; stance moves from supportive to mixed.`
 6. Run `python scripts/build.py` to check that it builds.

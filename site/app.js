@@ -1,9 +1,9 @@
 const REPO = "https://github.com/FTurci/questions";
 const STANCE_LABEL = {
-  supports: "Supports",
-  challenges: "Challenges",
-  complicates: "Complicates",
-  context: "Context",
+  supportive: "Supportive",
+  critical: "Critical",
+  mixed: "Mixed",
+  contextual: "Contextual",
 };
 
 const list = document.getElementById("question-list");
