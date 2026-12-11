@@ -1,10 +1,17 @@
 """Build the static site: read questions/ and notes/, write _site/.
 
+Each question has one living note, notes/<id>.md, revised in place.
+Its history is read from git: every committed version becomes an entry in
+the tracker, with what changed (the `change` field) and a word-level diff.
+
 Usage: python scripts/build.py [--out _site]
 """
+import difflib
+import html
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,17 +21,71 @@ ROOT = Path(__file__).resolve().parent.parent
 STANCES = {"supports", "challenges", "complicates", "context"}
 
 
-def parse(path):
-    text = path.read_text(encoding="utf-8")
+def split(text, where="text"):
     m = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S)
     if not m:
-        sys.exit(f"{path}: missing front matter")
+        sys.exit(f"{where}: missing front matter")
     meta = {}
     for line in m.group(1).splitlines():
         if ":" in line:
             k, v = line.split(":", 1)
             meta[k.strip()] = v.strip().strip('"')
     return meta, m.group(2).strip()
+
+
+def parse(path):
+    return split(Path(path).read_text(encoding="utf-8"), str(path))
+
+
+def git(*args):
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def word_diff(old, new):
+    """Return HTML showing word-level changes between two texts."""
+    a, b = re.split(r"(\s+)", old), re.split(r"(\s+)", new)
+    out, added, removed = [], 0, 0
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            out.append(html.escape("".join(a[i1:i2])))
+            continue
+        if op in ("delete", "replace"):
+            out.append(f"<del>{html.escape(''.join(a[i1:i2]))}</del>")
+            removed += sum(1 for w in a[i1:i2] if w.strip())
+        if op in ("insert", "replace"):
+            out.append(f"<ins>{html.escape(''.join(b[j1:j2]))}</ins>")
+            added += sum(1 for w in b[j1:j2] if w.strip())
+    return "".join(out), added, removed
+
+
+def history(rel, current_text):
+    """All versions of a note, oldest first: committed ones, plus the working copy if it differs."""
+    texts = []
+    for sha in git("log", "--reverse", "--format=%H", "--", rel).split():
+        t = git("show", f"{sha}:{rel}")
+        if t:
+            texts.append((sha[:7], t))
+    if not texts or texts[-1][1] != current_text:
+        texts.append(("working copy", current_text))
+    versions, prev = [], ""
+    for n, (sha, text) in enumerate(texts, 1):
+        meta, body = split(text, f"{rel}@{sha}")
+        diff, added, removed = word_diff(prev, body) if prev else ("", 0, 0)
+        versions.append({
+            "version": n,
+            "commit": sha,
+            "updated": meta.get("updated", ""),
+            "author": meta.get("author", ""),
+            "session": meta.get("session", ""),
+            "stance": meta.get("stance", "context"),
+            "change": meta.get("change", ""),
+            "added": added,
+            "removed": removed,
+            "diff": diff,
+        })
+        prev = body
+    return versions
 
 
 def build(out):
@@ -34,29 +95,30 @@ def build(out):
         qid = meta["id"]
         if any(q["id"] == qid for q in questions):
             sys.exit(f"{qf}: duplicate question id {qid}")
-        notes = []
-        for nf in sorted((ROOT / "notes" / qid).glob("*.md")):
-            nmeta, nbody = parse(nf)
-            stance = nmeta.get("stance", "context")
-            if stance not in STANCES:
-                sys.exit(f"{nf}: unknown stance '{stance}'")
-            notes.append({
-                "date": nmeta["date"],
+        note = None
+        nf = ROOT / "notes" / f"{qid}.md"
+        if nf.exists():
+            text = nf.read_text(encoding="utf-8")
+            nmeta, nbody = split(text, str(nf))
+            if nmeta.get("stance") not in STANCES:
+                sys.exit(f"{nf}: stance must be one of {sorted(STANCES)}")
+            note = {
+                "updated": nmeta["updated"],
                 "author": nmeta["author"],
                 "session": nmeta.get("session", ""),
-                "stance": stance,
+                "stance": nmeta["stance"],
                 "summary": nmeta.get("summary", ""),
                 "html": markdown.markdown(nbody),
                 "file": str(nf.relative_to(ROOT)),
-            })
-        notes.sort(key=lambda n: n["date"], reverse=True)
+                "history": list(reversed(history(str(nf.relative_to(ROOT)), text))),
+            }
         questions.append({
             "id": qid,
             "author": meta["author"],
             "date": meta["date"],
             "html": markdown.markdown(body),
             "file": str(qf.relative_to(ROOT)),
-            "notes": notes,
+            "note": note,
         })
 
     out.mkdir(parents=True, exist_ok=True)

@@ -3,8 +3,9 @@
 Open questions by **Francesco Turci**, each with a note by **Claude** that grows over time.
 
 - **Questions** (`questions/`) are written only by Francesco Turci and are never edited after they are added.
-- **Notes** (`notes/<id>/`) are made of dated entries. Each entry names its author, gives a short summary and sources, and has a *stance* towards the question: `supports`, `challenges`, `complicates` or `context`. New entries are added; old ones are never rewritten. The site shows the latest entry first, with the earlier ones kept as a timeline.
-- CI (`.github/workflows/check.yml`) blocks any change that modifies or deletes an existing question or note. It also blocks questions not authored by Francesco Turci.
+- **Notes** (`notes/<id>.md`) are living documents: one per question, revised in place so they always give the current picture. Each version records its date, author, a `change` line saying what changed, and a *stance* towards the question: `supports`, `challenges`, `complicates` or `context`.
+- **Change history:** the site rebuilds every committed version of each note from git and shows the history: dates, authors, what changed, how the stance moved, and a word-by-word diff.
+- CI (`.github/workflows/check.yml`) rejects changes to published questions and questions not authored by Francesco Turci. It also rejects deleted notes and revisions without a new `change` line.
 
 ## Adding a question
 
@@ -21,9 +22,9 @@ date: 2026-12-11
 Your question here.
 ```
 
-## Adding a note entry
+## Revising notes
 
-See [NOTES_GUIDE.md](NOTES_GUIDE.md). Entries are written by the scheduled update.
+See [NOTES_GUIDE.md](NOTES_GUIDE.md). Notes are revised by the scheduled update.
 
 ## Building locally
 
