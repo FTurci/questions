@@ -43,7 +43,21 @@ def git(*args):
 
 
 def word_diff(old, new):
-    """Return HTML showing word-level changes between two texts."""
+    """HTML diff: unchanged paragraphs collapse to '…', changed ones show word-level edits."""
+    pa, pb = old.split("\n\n"), new.split("\n\n")
+    parts, added, removed = [], 0, 0
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, pa, pb, autojunk=False).get_opcodes():
+        if op == "equal":
+            if not parts or parts[-1] != '<span class="skip">…</span>':
+                parts.append('<span class="skip">…</span>')
+            continue
+        d, ad, rm = _words("\n\n".join(pa[i1:i2]), "\n\n".join(pb[j1:j2]))
+        parts.append(d)
+        added, removed = added + ad, removed + rm
+    return "\n\n".join(parts), added, removed
+
+
+def _words(old, new):
     a, b = re.split(r"(\s+)", old), re.split(r"(\s+)", new)
     out, added, removed = [], 0, 0
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():

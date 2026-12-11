@@ -94,3 +94,4 @@ a { color: var(--accent); }
   .notes { position: static; max-height: none; padding: 20px; }
   .foot { padding: 8px 16px 32px; }
 }
+.diff .skip { color: var(--muted); }
