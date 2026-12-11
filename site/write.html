@@ -94,7 +94,7 @@ text.addEventListener("input", () => {
 });
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
-fetch("data.json").then(r => r.json()).then(d => {
+fetch("data.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
   const max = Math.max(0, ...d.questions.map(q => parseInt(q.id, 10) || 0));
   nextId = String(max + 1).padStart(3, "0");
 }).catch(() => {});

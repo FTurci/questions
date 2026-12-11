@@ -126,7 +126,7 @@ function select(id, push = true) {
   if (window.matchMedia("(max-width: 820px)").matches && push) panel.scrollIntoView({ behavior: "smooth" });
 }
 
-fetch("data.json")
+fetch("data.json", { cache: "no-cache" })
   .then((r) => r.json())
   .then((data) => {
     questions = data.questions;

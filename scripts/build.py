@@ -7,6 +7,7 @@ the tracker, with what changed (the `change` field) and a word-level diff.
 Usage: python scripts/build.py [--out _site]
 """
 import difflib
+import hashlib
 import html
 import json
 import re
@@ -140,6 +141,15 @@ def build(out):
     out.mkdir(parents=True, exist_ok=True)
     for f in (ROOT / "site").iterdir():
         shutil.copy(f, out / f.name)
+    # Stamp asset URLs with a content hash so browsers never mix old and new files.
+    stamp = {}
+    for name in ("app.js", "style.css"):
+        stamp[name] = hashlib.sha1((out / name).read_bytes()).hexdigest()[:10]
+    for page in out.glob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        for name, h in stamp.items():
+            text = text.replace(f'"{name}"', f'"{name}?v={h}"')
+        page.write_text(text, encoding="utf-8")
     (out / "data.json").write_text(json.dumps({"questions": questions}, indent=1), encoding="utf-8")
     print(f"Built {len(questions)} questions into {out}")
 
