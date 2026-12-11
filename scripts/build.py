@@ -89,6 +89,8 @@ def history(rel, current_text):
     for n, (sha, text) in enumerate(texts, 1):
         meta, body = split(text, f"{rel}@{sha}")
         diff, added, removed = word_diff(prev, body) if prev else ("", 0, 0)
+        if not (added or removed):
+            diff = ""  # only the front matter changed (e.g. stance)
         versions.append({
             "version": n,
             "commit": sha,

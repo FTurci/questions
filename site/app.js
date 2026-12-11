@@ -32,28 +32,27 @@ function authorEl(name, session) {
 }
 
 function chip(stance) {
-  return el("span", { class: `chip ${stance}` }, STANCE_LABEL[stance] || stance);
+  const label = STANCE_LABEL[stance] || stance;
+  return el("span", { class: `mark ${stance}`, title: label, role: "img", "aria-label": `Stance: ${label}` });
 }
 
 function renderList() {
-  order.forEach(({ id, depth }) => {
+  let group = null, groupId = null;
+  order.forEach(({ id }) => {
     const q = questions.find((x) => x.id === id);
-    const li = el("li", { class: `q${depth ? " reply" : ""}`, tabindex: "0", role: "button", "data-id": q.id });
-    li.style.setProperty("--depth", Math.min(depth, 4));
-    const versions = q.note ? q.note.history.length : 0;
-    const meta = q.note
-      ? `${q.author} · ${q.date} · note updated ${q.note.updated}${versions > 1 ? ` (${versions} versions)` : ""}`
-      : `${q.author} · ${q.date} · no note yet`;
-    li.append(
-      el("div", { class: "q-num" }, `No. ${q.id}`),
-      el("div", { class: "q-text" }, q.html),
-      el("div", { class: "q-meta" }, meta)
-    );
-    li.addEventListener("click", () => select(q.id));
-    li.addEventListener("keydown", (e) => {
+    const gid = q.chain || q.id;
+    if (gid !== groupId) {
+      group = el("li", { class: q.chain ? "group chain" : "group" });
+      list.append(group);
+      groupId = gid;
+    }
+    const part = el("div", { class: "q", tabindex: "0", role: "button", "data-id": q.id, "aria-label": `No. ${q.id}` });
+    part.append(el("span", { class: "q-num", "aria-hidden": "true" }, q.id), el("div", { class: "q-text" }, q.html));
+    part.addEventListener("click", () => select(q.id));
+    part.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(q.id); }
     });
-    list.append(li);
+    group.append(part);
   });
 }
 
@@ -61,17 +60,15 @@ function renderHistory(h) {
   const wrap = el("section", { class: "history" });
   wrap.append(el("h3", {}, "Change history"));
 
-  // Stance over time, oldest to newest.
-  const track = el("div", { class: "track", "aria-label": "Stance over time" });
-  [...h].reverse().forEach((v, i) => {
-    if (i) track.append(el("span", { class: "arrow", "aria-hidden": "true" }, "→"));
-    track.append(chip(v.stance));
-  });
-  if (h.length > 1) wrap.append(track);
+  // Stance over time, oldest to newest, as a strip of colours.
+  if (h.length > 1) {
+    const strip = el("div", { class: "strip", role: "img", "aria-label": "Stance over time: " + [...h].reverse().map((v) => STANCE_LABEL[v.stance]).join(", ") });
+    [...h].reverse().forEach((v) => strip.append(el("span", { class: v.stance, title: `v${v.version} · ${v.updated} · ${STANCE_LABEL[v.stance]}` })));
+    wrap.append(strip);
+  }
 
   const tl = el("ol", { class: "timeline" });
   h.forEach((v, i) => {
-    const prev = h[i + 1];
     const li = el("li", { class: `entry ${v.stance}` });
     const head = el("div", { class: "entry-head" });
     head.append(
@@ -80,11 +77,6 @@ function renderHistory(h) {
       el("span", {}, "·"),
       authorEl(v.author, v.session)
     );
-    if (prev && prev.stance !== v.stance) {
-      head.append(chip(prev.stance), el("span", { "aria-label": "changed to" }, "→"), chip(v.stance));
-    } else if (!prev) {
-      head.append(chip(v.stance));
-    }
     li.append(head, el("p", { class: "change" }, v.change || "No description."));
     if (v.diff) {
       li.append(el("p", { class: "counts" }, `+${v.added} / −${v.removed} words`));
@@ -172,6 +164,7 @@ function select(id, push = true) {
     panel.append(box, el("h2", {}, "Note on the chain"));
     renderNote(chain.note);
   } else {
+    panel.append(el("p", { class: "thought-meta" }, `No. ${q.id} · ${q.author} · ${q.date}`));
     panel.append(renderThread(q));
     panel.append(el("h2", {}, `Note on No. ${q.id}`));
     if (!q.note) panel.append(el("p", { class: "placeholder" }, "No note yet."));
