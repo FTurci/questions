@@ -25,17 +25,28 @@ Each question has **one living note**, `notes/<id>.md`. It is revised in place s
 7. One commit per note revised, with the `change` text as the commit message, e.g. `notes/002: Added Butterfield's reply; stance moves from supportive to mixed.`
 8. Run `python scripts/build.py` to check that it builds.
 
-# Chain notes
+# Chains: titles and chain notes
 
-Linked thoughts form chains. Once a chain has **three or more thoughts**, it gets one note of its own: `chains/<id>.md`, where `<id>` is the first thought of the chain when the note is created. The file name stays the same even if the chain later grows.
+Linked thoughts form chains. Each chain of **two or more thoughts** has a file `chains/<id>.md`, where `<id>` is the first thought of the chain when the file is created. The file name stays the same even if the chain later grows.
 
-1. A chain note is about the chain as a whole: how the thoughts connect and develop, the line or tension that runs through them, and the questions the chain raises that no single thought does. Refer to the individual notes ("see No. 003") instead of repeating them.
-2. It follows the same rules as other notes: revised in place, never deleted, at most about 200 words plus sources, with the same front matter, plus a `thoughts` line listing every thought it covers in reading order:
+1. **Title.** Every chain has a title of the form **"On …"**: short (about 2–7 words), lower case after "On", naming what the chain is about rather than summarising its answer, e.g. "On where the self comes from". Revisit the title whenever thoughts join, leave or change, and at the monthly review; change it only when it no longer fits, and say so in `change`.
+2. **Chain note.** Once a chain has **three or more thoughts**, the file also gets a body: a note about the chain as a whole (how the thoughts connect and develop, the line or tension running through them, the questions the chain raises that no single thought does). Refer to the individual notes ("see No. 003") instead of repeating them. At most about 200 words plus sources. A chain of two has a title only (empty body, no stance needed).
+3. Front matter:
    ```
+   ---
+   updated: YYYY-MM-DD
+   author: Claude (Anthropic)
+   session: <link to this session>
+   title: On …
+   change: What changed in this revision, and why.
    thoughts: "001, 003, 005"
+   stance: supportive | critical | mixed | contextual   (only with a chain note)
+   summary: One sentence on the chain.                  (only with a chain note)
+   ---
    ```
-3. Write a chain note when a chain first reaches three thoughts. Revise it whenever a thought joins the chain (update `thoughts` and say so in `change`), and on the monthly revision if there is something new.
-4. On the site, every thought in the chain gets a **Whole chain** tab showing this note.
+   `thoughts` lists every thought in the chain, in reading order.
+4. Like other notes: revised in place, never deleted, every revision with a new `change`.
+5. On the site, the title appears above the chain, in the Index and in the panel; the chain note appears in the **Whole chain** tab.
 
 # Correcting thoughts
 

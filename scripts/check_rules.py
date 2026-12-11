@@ -78,8 +78,14 @@ def main(base, head):
             for field in fields:
                 if not meta.get(field):
                     errors.append(f"{path}: missing '{field}'")
-            if meta.get("stance") not in STANCES:
-                errors.append(f"{path}: stance must be one of {sorted(STANCES)}")
+            body = parse(path)[1]
+            if path.startswith("chains/"):
+                title = meta.get("title", "")
+                if not title.startswith("On "):
+                    errors.append(f"{path}: chains need a title of the form 'On ...'")
+            if body or path.startswith("notes/"):
+                if meta.get("stance") not in STANCES:
+                    errors.append(f"{path}: stance must be one of {sorted(STANCES)}")
             if status == "M":
                 old = old_meta(base, path)
                 if meta.get("change") == old.get("change"):

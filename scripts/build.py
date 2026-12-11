@@ -126,14 +126,17 @@ def load_note(nf):
         return None
     text = nf.read_text(encoding="utf-8")
     meta, body = split(text, str(nf))
-    if meta.get("stance") not in STANCES:
+    title_only = nf.parent.name == "chains" and not body
+    if meta.get("stance") not in STANCES and not title_only:
         sys.exit(f"{nf}: stance must be one of {sorted(STANCES)}")
     rel = str(nf.relative_to(ROOT))
     return {
         "updated": meta["updated"],
         "author": meta["author"],
         "session": meta.get("session", ""),
-        "stance": meta["stance"],
+        "title": meta.get("title", ""),
+        "has_body": bool(body),
+        "stance": meta.get("stance", "contextual"),
         "summary": meta.get("summary", ""),
         "thoughts": ids(meta.get("thoughts", "")),
         "html": markdown.markdown(body),
@@ -162,7 +165,7 @@ def chains(questions, order, all_ids=frozenset()):
     for root, ms in members.items():
         if len(ms) < 2:
             continue
-        result.append({"id": ms[0], "thoughts": ms, "note": None})
+        result.append({"id": ms[0], "thoughts": ms, "note": None, "title": "", "_latest": ""})
     for cf in sorted((ROOT / "chains").glob("*.md")):
         note = load_note(cf)
         unknown = [t for t in note["thoughts"] if t not in by_id and t not in all_ids]
@@ -171,9 +174,12 @@ def chains(questions, order, all_ids=frozenset()):
         chain = next((c for c in result if set(note["thoughts"]) & set(c["thoughts"])), None)
         if chain is None:
             continue  # the chain came apart (e.g. thoughts were binned); the note stays in the record
-        if chain["note"] is None or note["updated"] > chain["note"]["updated"]:
-            chain["note"] = note
+        if note["updated"] >= chain["_latest"]:
+            chain["_latest"] = note["updated"]
+            chain["title"] = note["title"]
+            chain["note"] = note if note["has_body"] else None
     for c in result:
+        c.pop("_latest")
         for t in c["thoughts"]:
             by_id[t]["chain"] = c["id"]
     return result

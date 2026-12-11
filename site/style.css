@@ -192,3 +192,10 @@ body.reading .layout { grid-template-columns: minmax(0, 680px); justify-content:
 .index-row.chain-row { grid-template-columns: 76px minmax(0, 1fr) auto; }
 .dots { display: inline-flex; gap: 3px; }
 .dots .mark { width: 8px; height: 8px; }
+
+/* Chain titles */
+.chain-title { font-family: var(--serif); font-weight: 400; font-style: italic; font-size: 1.05rem; color: var(--muted); margin: 0 0 6px 44px; }
+.index-text.titled { font-style: italic; }
+.in-chain { margin: 0 0 10px; font-size: 0.82rem; color: var(--muted); }
+.in-chain em { font-family: var(--serif); font-size: 0.98rem; color: var(--ink); }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }

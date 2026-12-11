@@ -55,6 +55,11 @@ function chip(stance) {
   return el("span", { class: `mark ${stance}`, title: label, role: "img", "aria-label": `Stance: ${label}` });
 }
 
+function chainTitle(gid) {
+  const c = chains.find((x) => x.id === gid);
+  return c && c.title ? c.title : "";
+}
+
 function groups() {
   const out = [];
   order.forEach(({ id }) => {
@@ -78,7 +83,8 @@ function showOnly(gid) {
   showMode();
   if (gid) {
     const n = list.querySelectorAll(".group:not([hidden]) .q").length;
-    document.getElementById("solo-label").textContent = n > 1 ? `Showing one chain (${n} thoughts)` : "Showing one thought";
+    const t = chainTitle(gid);
+    document.getElementById("solo-label").textContent = n > 1 ? (t ? `${t} · ${n} thoughts` : `Showing one chain (${n} thoughts)`) : "Showing one thought";
     window.scrollTo({ top: list.getBoundingClientRect().top + scrollY - 120, behavior: "smooth" });
   }
   soloBar.hidden = !gid;
@@ -118,6 +124,7 @@ function renderList() {
       finish();
       group = el("li", { class: q.chain ? "group chain" : "group", "data-group": gid });
       if (solo && solo !== gid) group.hidden = true;
+      if (q.chain && chainTitle(gid)) group.append(el("h3", { class: "chain-title" }, chainTitle(gid)));
       list.append(group);
       groupId = gid;
       parts = [];
@@ -170,7 +177,7 @@ function renderIndex(matches) {
     });
     row.append(
       el("span", { class: "q-num" }, ids.length > 3 ? `${ids[0]} +${ids.length - 1}` : ids.join(" · ")),
-      el("span", { class: "index-text" }, excerpt(first, 14)),
+      el("span", { class: `index-text${chainTitle(gid) ? " titled" : ""}` }, chainTitle(gid) || excerpt(first, 14)),
       dots,
       el("span", { class: "index-extra" }, ids.length > 1 ? `${ids.length} thoughts${chain && chain.note ? " · chain note" : ""}` : "1 thought")
     );
@@ -306,6 +313,15 @@ function threadLink(id) {
 
 function renderThread(q) {
   const box = el("nav", { class: "thread", "aria-label": "Connected thoughts" });
+  if (q.chain) {
+    const t = chainTitle(q.chain);
+    const line = el("p", { class: "in-chain" });
+    line.append(document.createTextNode("In the chain "), el(t ? "em" : "span", {}, t || `starting at No. ${q.chain}`), document.createTextNode(" · "));
+    const only = el("button", { type: "button", class: "linklike" }, "Only this chain");
+    only.addEventListener("click", () => showOnly(q.chain));
+    line.append(only);
+    box.append(line);
+  }
   if (q.follows.length) {
     box.append(el("div", { class: "thread-label" }, "Follows"));
     q.follows.forEach((id) => box.append(threadLink(id)));
@@ -426,7 +442,7 @@ function select(id, push = true) {
     const box = el("nav", { class: "thread", "aria-label": "Thoughts in this chain" });
     box.append(el("div", { class: "thread-label" }, "Thoughts in this chain"));
     chain.thoughts.forEach((t) => box.append(threadLink(t)));
-    panel.append(box, el("h2", {}, "Note on the chain"));
+    panel.append(box, el("h2", {}, chain.title || "Note on the chain"));
     renderNote(chain.note);
   } else {
     panel.append(renderThoughtMeta(q));
