@@ -2,12 +2,12 @@
 
 Open questions by **Francesco Turci**, each with a note by **Claude** that grows over time.
 
-- **Questions** (`questions/`) are written only by Francesco Turci and are never edited after they are added.
-- **Corrections** (`corrections/<id>.md`): spelling, grammar and punctuation fixes to a question, added by Claude as a separate, tracked layer. The original wording is never changed. The site shows the corrected text; the original stays in the repository.
+- **Thoughts** (`questions/`) are written only by Francesco Turci. They can be refined and re-linked at any time; every version is kept, and the site shows earlier versions with a word-by-word comparison.
+- **Corrections** (`corrections/<id>.md`): spelling, grammar and punctuation fixes to a thought, added by Claude as a separate layer tied to one version of the text (`of`). Claude never changes the thought itself. The site shows the corrected text; when the thought is edited, the old correction is dropped and the new text is checked again.
 - **Notes** (`notes/<id>.md`) are living documents: one per question, revised in place so they always give the current picture. Each version records its date, author, a `change` line saying what changed, and a *stance* towards the question: `supportive`, `critical`, `mixed` or `contextual`.
 - **Chain notes** (`chains/<id>.md`): once three or more thoughts are linked into a chain, the chain gets a note of its own on how the thoughts connect, with the same tracked history. It shows in a **Whole chain** tab.
 - **Change history:** the site rebuilds every committed version of each note from git and shows the history: dates, authors, what changed, how the stance moved, and a word-by-word diff.
-- CI (`.github/workflows/check.yml`) rejects changes to published questions and questions not authored by Francesco Turci. It also rejects deleted notes and revisions without a new `change` line.
+- CI (`.github/workflows/check.yml`, `scripts/check_rules.py`) checks that every commit changing thoughts is authored by Francesco Turci and that a thought's id never changes. It also checks that corrections match the current text and fix only small things, and that notes are never deleted and every revision says what changed.
 
 ## Adding a question
 
@@ -31,6 +31,10 @@ A thought can build on earlier ones. Add `follows: "001"` to the front matter to
 ## Revising notes
 
 See [NOTES_GUIDE.md](NOTES_GUIDE.md). A scheduled task checks every morning: it corrects new thoughts and writes their first notes (and chain notes), and on the first Monday of each month it revises existing notes.
+
+## Editing a thought
+
+Select it on the site and click **Edit** (next to its date). The writing page opens with your text and its links ("Follows", "Leads to"), which you can change to move the thought within or between chains. **Save** copies the revised file and opens GitHub's editor for it: select all, paste, and commit. The earlier version stays in the history.
 
 ## Building locally
 

@@ -14,20 +14,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install markdown
-      - name: Questions and notes are append-only
+      - name: Project rules
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             BASE=${{ github.event.pull_request.base.sha }}; HEAD=${{ github.event.pull_request.head.sha }}
-            WHO=${{ github.event.pull_request.user.login }}
           else
             BASE=${{ github.event.before }}; HEAD=${{ github.sha }}
-            WHO=${{ github.actor }}
           fi
           if [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
             BASE=$(git hash-object -t tree /dev/null)
           fi
-          python scripts/check_append_only.py "$BASE" "$HEAD"
-          if git diff --name-only "$BASE" "$HEAD" | grep -q '^questions/' && [ "$WHO" != "FTurci" ]; then
-            echo "::error::Only FTurci may add questions (this change is from $WHO)"; exit 1
-          fi
+          python scripts/check_rules.py "$BASE" "$HEAD"
       - run: python scripts/build.py

@@ -76,34 +76,47 @@ def _words(old, new):
     return "".join(out), added, removed
 
 
+def text_hash(body):
+    """Short fingerprint of a thought's text, used to tie a correction to one version."""
+    return hashlib.sha1(body.strip().encode("utf-8")).hexdigest()[:10]
+
+
 def history(rel, current_text):
-    """All versions of a note, oldest first: committed ones, plus the working copy if it differs."""
+    """All versions of a file, oldest first: committed ones, plus the working copy if it differs.
+
+    Works for notes (which carry `updated` and `change`) and for thoughts (where
+    the commit date and commit message stand in for them).
+    """
     texts = []
-    for sha in git("log", "--reverse", "--format=%H", "--", rel).split():
+    for line in git("log", "--reverse", "--format=%H%x09%cs%x09%s", "--", rel).splitlines():
+        sha, date, subject = line.split("\t", 2)
         t = git("show", f"{sha}:{rel}")
         if t:
-            texts.append((sha[:7], t))
-    if not texts or texts[-1][1] != current_text:
-        texts.append(("working copy", current_text))
-    versions, prev = [], ""
-    for n, (sha, text) in enumerate(texts, 1):
+            texts.append((sha[:7], date, subject, t))
+    if not texts or texts[-1][3] != current_text:
+        texts.append(("working copy", "", "Not yet committed", current_text))
+    versions, prev, prev_links = [], "", None
+    for n, (sha, date, subject, text) in enumerate(texts, 1):
         meta, body = split(text, f"{rel}@{sha}")
+        links = ", ".join(f"{k} {meta[k]}" for k in ("follows", "precedes") if meta.get(k))
         diff, added, removed = word_diff(prev, body) if prev else ("", 0, 0)
         if not (added or removed):
             diff = ""  # only the front matter changed (e.g. stance)
         versions.append({
             "version": n,
             "commit": sha,
-            "updated": meta.get("updated", ""),
+            "updated": meta.get("updated") or date,
             "author": meta.get("author", ""),
             "session": meta.get("session", ""),
             "stance": LEGACY.get(meta.get("stance"), meta.get("stance", "contextual")),
-            "change": meta.get("change", ""),
+            "change": meta.get("change") or subject,
+            "links": links,
+            "links_changed": prev_links is not None and links != prev_links,
             "added": added,
             "removed": removed,
             "diff": diff,
         })
-        prev = body
+        prev, prev_links = body, links
     return versions
 
 
@@ -178,6 +191,8 @@ def correction(qid, original):
     if not cf.exists():
         return None
     meta, body = parse(cf)
+    if meta.get("of") != text_hash(original):
+        return "stale"  # the thought was edited after this correction
     diff, _, _ = _words(original, body)
     return {
         "html": markdown.markdown(body),
@@ -256,6 +271,10 @@ def build(out):
             sys.exit(f"{qf}: duplicate question id {qid}")
         note = load_note(ROOT / "notes" / f"{qid}.md")
         corr = correction(qid, body)
+        stale = corr == "stale"
+        if stale:
+            corr = None
+        versions = list(reversed(history(str(qf.relative_to(ROOT)), qf.read_text(encoding="utf-8"))))
         questions.append({
             "id": qid,
             "author": meta["author"],
@@ -263,6 +282,12 @@ def build(out):
             "html": corr["html"] if corr else markdown.markdown(body),
             "original_html": markdown.markdown(body),
             "correction": corr,
+            "correction_stale": stale,
+            "source": body,
+            "source_follows": meta.get("follows", ""),
+            "source_precedes": meta.get("precedes", ""),
+            "edited": versions[0]["updated"] if len(versions) > 1 else "",
+            "versions": versions,
             "file": str(qf.relative_to(ROOT)),
             "note": note,
             "_follows": ids(meta.get("follows", "")),

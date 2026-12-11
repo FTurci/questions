@@ -20,6 +20,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Inter"
 .context { max-width: 680px; width: 100%; margin: 0 auto; padding: 10vh 16px 0; color: var(--muted); font-size: 0.85rem; transition: opacity 0.6s; }
 body.typing .context { opacity: 0.35; }
 .context q { display: block; margin-top: 6px; font-family: "Newsreader", Georgia, serif; font-size: 1.05rem; line-height: 1.45; font-style: italic; quotes: none; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; }
+.links label { display: inline-flex; align-items: center; gap: 6px; }
+.links input { width: 9em; font: inherit; font-size: 0.85rem; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--rule); padding: 2px 0; }
+.links input:focus { outline: none; border-bottom-color: var(--accent); }
 .context button { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; padding: 0 4px; }
 .context:not([hidden]) + textarea { padding-top: 6vh; }
 textarea {
@@ -62,7 +66,7 @@ dialog button.go { background: var(--accent); border-color: var(--accent); color
 <dialog id="confirm">
   <h2 id="confirm-title">Publish thought</h2>
   <blockquote id="preview"></blockquote>
-  <p>Once published, your wording can't be edited. Claude may later fix spelling, grammar and punctuation on the site; your original is kept in the record. GitHub will open with the file ready; press <strong>Commit changes</strong> there to publish.</p>
+  <p id="confirm-text">GitHub will open with the file ready; press <strong>Commit changes</strong> there to publish. You can refine it later with <strong>Edit</strong>; every version is kept.</p>
   <div class="actions">
     <button type="button" id="cancel">Keep writing</button>
     <button type="button" class="go" id="go">Open GitHub</button>
@@ -71,25 +75,29 @@ dialog button.go { background: var(--accent); border-color: var(--accent); color
 <script>
 const REPO = "FTurci/questions";
 const AUTHOR = "Francesco Turci";
-const KEY = "questions-draft";
 const text = document.getElementById("text");
 const count = document.getElementById("count");
 const status = document.getElementById("status");
 const publish = document.getElementById("publish");
 const dlg = document.getElementById("confirm");
-let nextId = null;
+const params = new URLSearchParams(location.search);
+const editId = /^\d+$/.test(params.get("edit") || "") ? params.get("edit") : null;
+const KEY = editId ? `questions-edit-${editId}` : "questions-draft";
+const CKEY = "questions-draft-link";
+let nextId = null, editing = null, questions = [];
 
 function store(fn) { try { return fn(); } catch (e) { return null; } }
 text.value = store(() => localStorage.getItem(KEY)) || "";
 
-function update() {
+function update(save = true) {
   const words = text.value.trim() ? text.value.trim().split(/\s+/).length : 0;
   count.textContent = `${words} word${words === 1 ? "" : "s"}`;
-  publish.disabled = !words;
+  publish.disabled = !words || (editing && !changed());
+  if (!save) return;
   const ok = store(() => (localStorage.setItem(KEY, text.value), true));
   status.textContent = ok ? "Draft saved on this device" : "Draft not saved (storage unavailable)";
 }
-update();
+update(false);
 
 let idle;
 text.addEventListener("input", () => {
@@ -100,52 +108,112 @@ text.addEventListener("input", () => {
 });
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
-// Link to an existing thought: ?follows=001 (follow-up) or ?precedes=001 (antecedent).
-const CKEY = "questions-draft-link";
-const params = new URLSearchParams(location.search);
+// New thoughts can link to an existing one: ?follows=001 or ?precedes=001.
 let link = null;
-if (params.get("follows")) link = { rel: "follows", id: params.get("follows") };
-else if (params.get("precedes")) link = { rel: "precedes", id: params.get("precedes") };
-else link = store(() => JSON.parse(localStorage.getItem(CKEY)));
-if (link && !/^\d+$/.test(link.id)) link = null;
-store(() => link ? localStorage.setItem(CKEY, JSON.stringify(link)) : localStorage.removeItem(CKEY));
+if (!editId) {
+  if (params.get("follows")) link = { rel: "follows", id: params.get("follows") };
+  else if (params.get("precedes")) link = { rel: "precedes", id: params.get("precedes") };
+  else link = store(() => JSON.parse(localStorage.getItem(CKEY)));
+  if (link && !/^\d+$/.test(link.id)) link = null;
+  store(() => link ? localStorage.setItem(CKEY, JSON.stringify(link)) : localStorage.removeItem(CKEY));
+}
 
-function showContext(questions) {
+function plain(q) { return q ? q.html.replace(/<[^>]+>/g, "").trim() : ""; }
+
+function showContext() {
   const box = document.getElementById("context");
-  if (!link) { box.hidden = true; return; }
-  const q = (questions || []).find(x => x.id === link.id);
-  const words = q ? q.html.replace(/<[^>]+>/g, "").trim() : "";
   box.innerHTML = "";
+  if (editing) {
+    box.append(document.createTextNode(`Editing No. ${editing.id}. Every version is kept.`));
+    const links = document.createElement("div");
+    links.className = "links";
+    links.innerHTML = '<label>Follows <input id="f-follows" placeholder="e.g. 001" spellcheck="false"></label>' +
+                      '<label>Leads to <input id="f-precedes" placeholder="e.g. 004" spellcheck="false"></label>';
+    box.append(links);
+    const ff = links.querySelector("#f-follows"), fp = links.querySelector("#f-precedes");
+    ff.value = store(() => localStorage.getItem(KEY + "-follows")) ?? editing.source_follows;
+    fp.value = store(() => localStorage.getItem(KEY + "-precedes")) ?? editing.source_precedes;
+    [ff, fp].forEach((inp) => inp.addEventListener("input", () => {
+      store(() => localStorage.setItem(KEY + (inp === ff ? "-follows" : "-precedes"), inp.value));
+      update(false);
+    }));
+    box.hidden = false;
+    return;
+  }
+  if (!link) { box.hidden = true; return; }
+  const q = questions.find(x => x.id === link.id);
   box.append(document.createTextNode(link.rel === "follows" ? `A follow-up to No. ${link.id}` : `An antecedent of No. ${link.id}`));
   const x = document.createElement("button");
   x.type = "button"; x.textContent = "×"; x.title = "Write a standalone thought instead";
   x.addEventListener("click", () => { link = null; store(() => localStorage.removeItem(CKEY)); history.replaceState(null, "", "write.html"); showContext(); text.focus(); });
   box.append(x);
-  if (words) { const qq = document.createElement("q"); qq.textContent = words; box.append(qq); }
+  if (q) { const qq = document.createElement("q"); qq.textContent = plain(q); box.append(qq); }
   box.hidden = false;
 }
-showContext();
+
+function cleanIds(v) {
+  return v.split(/[\s,]+/).map(x => x.replace(/\D/g, "")).filter(Boolean).map(x => x.padStart(3, "0")).join(", ");
+}
+function fields() {
+  const ff = document.getElementById("f-follows"), fp = document.getElementById("f-precedes");
+  return { follows: cleanIds(ff ? ff.value : ""), precedes: cleanIds(fp ? fp.value : "") };
+}
+function changed() {
+  const f = fields();
+  return text.value.trim() !== editing.source.trim() || f.follows !== cleanIds(editing.source_follows) || f.precedes !== cleanIds(editing.source_precedes);
+}
 
 fetch("data.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
-  const max = Math.max(0, ...d.questions.map(q => parseInt(q.id, 10) || 0));
+  questions = d.questions;
+  const max = Math.max(0, ...questions.map(q => parseInt(q.id, 10) || 0));
   nextId = String(max + 1).padStart(3, "0");
-  showContext(d.questions);
+  if (editId) {
+    editing = questions.find(q => q.id === editId) || null;
+    if (!editing) { status.textContent = `No thought No. ${editId}`; return; }
+    document.title = `Edit No. ${editId}`;
+    publish.firstChild.textContent = "Save… ";
+    document.getElementById("clear").textContent = "Undo my changes";
+    if (!text.value) text.value = editing.source;
+  }
+  showContext();
+  update(false);
 }).catch(() => {});
 
 function slug(s) {
   return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9\s-]/g, "").trim().split(/\s+/).slice(0, 6).join("-") || "question";
+    .replace(/[^a-z0-9\s-]/g, "").trim().split(/\s+/).slice(0, 6).join("-") || "thought";
 }
 
 function openConfirm() {
   if (publish.disabled) return;
   document.getElementById("preview").textContent = text.value.trim();
-  document.getElementById("confirm-title").textContent = nextId ? `Publish thought No. ${nextId}` : "Publish thought";
+  if (editing) {
+    document.getElementById("confirm-title").textContent = `Save changes to No. ${editing.id}`;
+    document.getElementById("confirm-text").innerHTML = "Your revised file will be copied. On GitHub, select all the text in the editor, paste, and press <strong>Commit changes</strong>. The earlier version stays in the history.";
+    document.getElementById("go").textContent = "Copy and open GitHub";
+  } else {
+    document.getElementById("confirm-title").textContent = nextId ? `Publish thought No. ${nextId}` : "Publish thought";
+  }
   dlg.showModal();
 }
 
+async function save() {
+  const f = fields();
+  const rel = (f.follows ? `follows: "${f.follows}"\n` : "") + (f.precedes ? `precedes: "${f.precedes}"\n` : "");
+  const file = `---\nid: "${editing.id}"\nauthor: ${editing.author}\ndate: ${editing.date}\n${rel}---\n${text.value.trim()}\n`;
+  let copied = false;
+  try { await navigator.clipboard.writeText(file); copied = true; } catch (e) {}
+  if (!copied) {
+    prompt("Copy this, then paste it into GitHub's editor:", file);
+  }
+  window.open(`https://github.com/${REPO}/edit/main/${editing.file}`, "_blank", "noopener");
+  dlg.close();
+  status.textContent = "Copied. Paste it into GitHub's editor and commit. Then discard this draft.";
+}
+
 document.getElementById("go").addEventListener("click", () => {
-  const id = nextId || prompt("Number for this question (e.g. 003):", "");
+  if (editing) return save();
+  const id = nextId || prompt("Number for this thought (e.g. 003):", "");
   if (!id) return;
   const today = new Date().toISOString().slice(0, 10);
   const rel = link ? `${link.rel}: "${link.id}"\n` : "";
@@ -161,6 +229,12 @@ document.addEventListener("keydown", e => {
   if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); openConfirm(); }
 });
 document.getElementById("clear").addEventListener("click", () => {
+  if (editing) {
+    if (changed() && !confirm("Undo your changes to this thought?")) return;
+    store(() => { localStorage.removeItem(KEY); localStorage.removeItem(KEY + "-follows"); localStorage.removeItem(KEY + "-precedes"); });
+    text.value = editing.source; showContext(); update(false); text.focus();
+    return;
+  }
   if (text.value && !confirm("Discard this draft?")) return;
   text.value = ""; update();
   link = null; store(() => localStorage.removeItem(CKEY)); history.replaceState(null, "", "write.html"); showContext();

@@ -124,6 +124,32 @@ function renderThread(q) {
   return box;
 }
 
+function renderThoughtMeta(q) {
+  const wrap = el("div", { class: "thought-meta" });
+  const line = el("p", {}, `No. ${q.id} · ${q.author} · ${q.date}${q.edited ? ` · edited ${q.edited}` : ""}`);
+  line.append(document.createTextNode(" · "), el("a", { href: `write.html?edit=${q.id}` }, "Edit"));
+  wrap.append(line);
+  if (q.versions.length > 1) {
+    const t = el("button", { class: "toggle", type: "button", "aria-expanded": "false" }, `Earlier versions (${q.versions.length - 1})`);
+    const box = el("ol", { class: "versions", hidden: "" });
+    q.versions.forEach((v) => {
+      const li = el("li");
+      li.append(el("div", { class: "entry-head" }, `v${v.version} · ${v.updated}`), el("p", { class: "change" }, v.change));
+      if (v.links_changed) li.append(el("p", { class: "counts" }, v.links ? `Links: ${v.links}` : "Links removed"));
+      if (v.diff) li.append(el("div", { class: "diff" }, v.diff));
+      box.append(li);
+    });
+    t.addEventListener("click", () => {
+      const open = box.hasAttribute("hidden");
+      box.toggleAttribute("hidden", !open);
+      t.textContent = `${open ? "Hide" : "Earlier"} versions (${q.versions.length - 1})`;
+      t.setAttribute("aria-expanded", open);
+    });
+    wrap.append(t, box);
+  }
+  return wrap;
+}
+
 function renderNote(n) {
   const meta = el("div", { class: "note-meta" });
   meta.append(
@@ -164,7 +190,7 @@ function select(id, push = true) {
     panel.append(box, el("h2", {}, "Note on the chain"));
     renderNote(chain.note);
   } else {
-    panel.append(el("p", { class: "thought-meta" }, `No. ${q.id} · ${q.author} · ${q.date}`));
+    panel.append(renderThoughtMeta(q));
     panel.append(renderThread(q));
     panel.append(el("h2", {}, `Note on No. ${q.id}`));
     if (!q.note) panel.append(el("p", { class: "placeholder" }, "No note yet."));
