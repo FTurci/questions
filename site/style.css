@@ -167,3 +167,17 @@ a { color: var(--accent); }
 .history-head .strip { margin: 0; }
 .history-body { margin-top: 16px; }
 .history-head .toggle { align-self: flex-start; }
+
+/* Focus on the selected chain */
+.group, .index-row { transition: opacity 0.25s; }
+.has-focus .group:not(.focus), .index.has-focus .index-row:not(.focus) { opacity: 0.4; }
+.has-focus .group:not(.focus):hover, .index.has-focus .index-row:not(.focus):hover { opacity: 0.85; }
+.group.focus { box-shadow: inset 2px 0 0 var(--accent); }
+.index-row.focus { box-shadow: inset 2px 0 0 var(--accent); }
+.index-head { transition: opacity 0.25s; }
+
+/* Reading mode: notes hidden, text alone */
+.notes-toggle { margin-left: auto; background: none; border: 0; padding: 4px 2px; font: inherit; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+.notes-toggle:hover { color: var(--accent); }
+body.reading .notes { display: none; }
+body.reading .layout { grid-template-columns: minmax(0, 680px); justify-content: center; }

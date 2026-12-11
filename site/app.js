@@ -172,7 +172,37 @@ function showMode() {
 function markCurrent() {
   const id = (location.hash.match(/^#q(\w+)/) || [])[1];
   document.querySelectorAll(".q, .index-row").forEach((e) => e.setAttribute("aria-current", String(e.dataset.id === id)));
+  // Fade everything outside the selected thought's chain.
+  const q = id && questions.find((x) => x.id === id);
+  const gid = q ? q.chain || q.id : null;
+  list.classList.toggle("has-focus", !!gid);
+  list.querySelectorAll(".group").forEach((g) => g.classList.toggle("focus", g.dataset.group === gid));
+  indexList.classList.toggle("has-focus", !!gid);
+  indexList.querySelectorAll(".index-row").forEach((r) => {
+    const rq = questions.find((x) => x.id === r.dataset.id);
+    r.classList.toggle("focus", !!rq && (rq.chain || rq.id) === gid);
+  });
 }
+
+function clearFocus() {
+  history.replaceState(null, "", location.pathname + location.search);
+  markCurrent();
+  panel.innerHTML = '<p class="placeholder">Select a question to see its note.</p>';
+}
+
+// Hide the notes panel to read the thoughts on their own.
+const notesToggle = document.getElementById("notes-toggle");
+function setReading(on) {
+  document.body.classList.toggle("reading", on);
+  notesToggle.textContent = on ? "Show notes" : "Hide notes";
+  notesToggle.setAttribute("aria-pressed", String(on));
+  setPref("reading", on);
+}
+notesToggle.addEventListener("click", () => setReading(!document.body.classList.contains("reading")));
+setReading(pref("reading", false));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !document.querySelector("dialog[open]") && document.activeElement !== searchBox) clearFocus();
+});
 
 function renderHistory(h) {
   const wrap = el("section", { class: "history" });
@@ -353,7 +383,7 @@ function select(id, push = true) {
     else renderNote(q.note);
   }
 
-  if (window.matchMedia("(max-width: 820px)").matches && push) panel.scrollIntoView({ behavior: "smooth" });
+  if (window.matchMedia("(max-width: 820px)").matches && push && !document.body.classList.contains("reading")) panel.scrollIntoView({ behavior: "smooth" });
 }
 
 fetch("data.json", { cache: "no-cache" })
