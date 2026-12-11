@@ -23,6 +23,10 @@ date: 2026-12-11
 Your question here.
 ```
 
+### Follow-ups and antecedents
+
+A thought can build on earlier ones. Add `follows: "001"` to the front matter to make it a follow-up of No. 001, or `precedes: "002"` to make it an antecedent of No. 002 (several ids can be listed, separated by commas). Links live in the newer file, since published thoughts never change. The site nests follow-ups under the thought they extend and shows the connections both ways. On the site, select a thought and use **Add a follow-up** or **Add an antecedent**: the writing page then shows the thought you are extending and adds the link for you.
+
 ## Revising notes
 
 See [NOTES_GUIDE.md](NOTES_GUIDE.md). A scheduled task runs every Monday: it corrects new questions every week and revises notes on the first Monday of each month.

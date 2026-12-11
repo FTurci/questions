@@ -9,6 +9,12 @@ const STANCE_LABEL = {
 const list = document.getElementById("question-list");
 const panel = document.getElementById("notes");
 let questions = [];
+let order = [];
+
+function excerpt(q, n = 9) {
+  const words = q.html.replace(/<[^>]+>/g, "").trim().split(/\s+/);
+  return words.slice(0, n).join(" ") + (words.length > n ? "…" : "");
+}
 
 function el(tag, attrs = {}, html = "") {
   const e = document.createElement(tag);
@@ -28,8 +34,10 @@ function chip(stance) {
 }
 
 function renderList() {
-  questions.forEach((q) => {
-    const li = el("li", { class: "q", tabindex: "0", role: "button", "data-id": q.id });
+  order.forEach(({ id, depth }) => {
+    const q = questions.find((x) => x.id === id);
+    const li = el("li", { class: `q${depth ? " reply" : ""}`, tabindex: "0", role: "button", "data-id": q.id });
+    li.style.setProperty("--depth", Math.min(depth, 4));
     const versions = q.note ? q.note.history.length : 0;
     const meta = q.note
       ? `${q.author} · ${q.date} · note updated ${q.note.updated}${versions > 1 ? ` (${versions} versions)` : ""}`
@@ -94,6 +102,34 @@ function renderHistory(h) {
   return wrap;
 }
 
+function threadLink(id) {
+  const t = questions.find((x) => x.id === id);
+  const a = el("a", { href: `#q${id}`, class: "thread-link" });
+  a.append(el("span", { class: "thread-num" }, `No. ${id}`), document.createTextNode(" " + excerpt(t)));
+  a.addEventListener("click", (e) => { e.preventDefault(); select(id); });
+  return a;
+}
+
+function renderThread(q) {
+  const box = el("nav", { class: "thread", "aria-label": "Connected thoughts" });
+  if (q.follows.length) {
+    box.append(el("div", { class: "thread-label" }, "Follows"));
+    q.follows.forEach((id) => box.append(threadLink(id)));
+  }
+  if (q.followed_by.length) {
+    box.append(el("div", { class: "thread-label" }, "Followed by"));
+    q.followed_by.forEach((id) => box.append(threadLink(id)));
+  }
+  const add = el("div", { class: "thread-add" });
+  add.append(
+    el("a", { href: `write.html?follows=${q.id}` }, "Add a follow-up"),
+    el("span", { "aria-hidden": "true" }, " · "),
+    el("a", { href: `write.html?precedes=${q.id}` }, "Add an antecedent")
+  );
+  box.append(add);
+  return box;
+}
+
 function select(id, push = true) {
   const q = questions.find((x) => x.id === id);
   if (!q) return;
@@ -101,6 +137,7 @@ function select(id, push = true) {
   if (push) history.replaceState(null, "", `#q${id}`);
 
   panel.innerHTML = "";
+  panel.append(renderThread(q));
   panel.append(el("h2", {}, `Note on No. ${q.id}`));
   const n = q.note;
   if (!n) {
@@ -130,6 +167,7 @@ fetch("data.json", { cache: "no-cache" })
   .then((r) => r.json())
   .then((data) => {
     questions = data.questions;
+    order = data.order;
     renderList();
     const m = location.hash.match(/^#q(\w+)/);
     if (m) select(m[1], false);

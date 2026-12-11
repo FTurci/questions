@@ -128,6 +128,63 @@ def correction(qid, original):
     }
 
 
+def ids(value):
+    """Parse a front-matter list of question ids: '001, 004' -> ['001', '004']."""
+    return [v.strip().strip('"') for v in value.strip("[]").split(",") if v.strip()]
+
+
+def link(questions):
+    """Turn `follows`/`precedes` fields into a graph and a threaded reading order.
+
+    `follows: 001` means this thought builds on 001; `precedes: 002` means it is
+    an antecedent of 002. Both are written in the newer file, since published
+    questions never change.
+    """
+    by_id = {q["id"]: q for q in questions}
+    parents = {q["id"]: set() for q in questions}
+    for q in questions:
+        for p in q.pop("_follows"):
+            if p not in by_id:
+                sys.exit(f"{q['file']}: follows unknown question {p}")
+            parents[q["id"]].add(p)
+        for c in q.pop("_precedes"):
+            if c not in by_id:
+                sys.exit(f"{q['file']}: precedes unknown question {c}")
+            parents[c].add(q["id"])
+    children = {i: set() for i in by_id}
+    for c, ps in parents.items():
+        for p in ps:
+            children[p].add(c)
+
+    state = {}
+    def visit(i, path):
+        if state.get(i) == "open":
+            sys.exit(f"links form a loop: {' -> '.join(path + [i])}")
+        if state.get(i) != "done":
+            state[i] = "open"
+            for c in children[i]:
+                visit(c, path + [i])
+            state[i] = "done"
+    for i in by_id:
+        visit(i, [])
+
+    # Reading order: each thought appears once, under its earliest parent.
+    order, placed = [], set()
+    def place(i, depth):
+        placed.add(i)
+        order.append({"id": i, "depth": depth})
+        for c in sorted(children[i]):
+            if c not in placed and min(parents[c]) == i:
+                place(c, depth + 1)
+    for i in sorted(by_id):
+        if not parents[i]:
+            place(i, 0)
+    for q in questions:
+        q["follows"] = sorted(parents[q["id"]])
+        q["followed_by"] = sorted(children[q["id"]])
+    return order
+
+
 def build(out):
     questions = []
     for qf in sorted((ROOT / "questions").glob("*.md")):
@@ -162,7 +219,10 @@ def build(out):
             "correction": corr,
             "file": str(qf.relative_to(ROOT)),
             "note": note,
+            "_follows": ids(meta.get("follows", "")),
+            "_precedes": ids(meta.get("precedes", "")),
         })
+    order = link(questions)
 
     out.mkdir(parents=True, exist_ok=True)
     for f in (ROOT / "site").iterdir():
@@ -176,7 +236,7 @@ def build(out):
         for name, h in stamp.items():
             text = text.replace(f'"{name}"', f'"{name}?v={h}"')
         page.write_text(text, encoding="utf-8")
-    (out / "data.json").write_text(json.dumps({"questions": questions}, indent=1), encoding="utf-8")
+    (out / "data.json").write_text(json.dumps({"questions": questions, "order": order}, indent=1), encoding="utf-8")
     print(f"Built {len(questions)} questions into {out}")
 
 

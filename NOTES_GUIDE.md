@@ -5,9 +5,10 @@ This guide is followed by the scheduled update that revises notes.
 Each question has **one living note**, `notes/<id>.md`. It is revised in place so that it always gives the current, best picture. The site rebuilds the full history from git: every committed version, who wrote it, what changed and a word-by-word diff.
 
 1. **Never touch `questions/`.** Never delete a note.
-2. For each question, read the current note and its git history (`git log -p notes/<id>.md`). Revise the note **only if there is something genuinely new**: a new source, a stronger argument, or a change in the balance of evidence. It's fine to leave a note unchanged.
-3. When revising, rewrite the note so it reads as a coherent whole. Don't just add paragraphs at the end. Keep the body to at most about 200 words, plain and clear, followed by a **Sources** heading, a blank line, and a list with full references (authors, title, venue, year; DOI or URL where available). Cite only sources you are confident exist, and never invent references. Remove a source only if it is wrong or superseded, and say so in `change`.
-4. Update the front matter:
+2. Thoughts can be linked (`follows` / `precedes` in their front matter). A note is about its own thought, but read the connected thoughts and their notes too. Don't repeat their material: refer to them ("see No. 001") and focus on what this thought adds.
+3. For each question, read the current note and its git history (`git log -p notes/<id>.md`). Revise the note **only if there is something genuinely new**: a new source, a stronger argument, or a change in the balance of evidence. It's fine to leave a note unchanged.
+4. When revising, rewrite the note so it reads as a coherent whole. Don't just add paragraphs at the end. Keep the body to at most about 200 words, plain and clear, followed by a **Sources** heading, a blank line, and a list with full references (authors, title, venue, year; DOI or URL where available). Cite only sources you are confident exist, and never invent references. Remove a source only if it is wrong or superseded, and say so in `change`.
+5. Update the front matter:
    ```
    ---
    updated: YYYY-MM-DD
@@ -19,8 +20,8 @@ Each question has **one living note**, `notes/<id>.md`. It is revised in place s
    ---
    ```
    `change` must be new for every revision; the check rejects a revision without one. `stance` is the note's *current* overall bearing on the question. When it changes, explain why in `change`.
-5. One commit per note revised, with the `change` text as the commit message, e.g. `notes/002: Added Butterfield's reply; stance moves from supportive to mixed.`
-6. Run `python scripts/build.py` to check that it builds.
+6. One commit per note revised, with the `change` text as the commit message, e.g. `notes/002: Added Butterfield's reply; stance moves from supportive to mixed.`
+7. Run `python scripts/build.py` to check that it builds.
 
 # Correcting questions
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Write a question</title>
+<title>Write a thought</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
@@ -17,6 +17,11 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Inter", system-ui, sans-serif; display: flex; flex-direction: column; }
+.context { max-width: 680px; width: 100%; margin: 0 auto; padding: 10vh 16px 0; color: var(--muted); font-size: 0.85rem; transition: opacity 0.6s; }
+body.typing .context { opacity: 0.35; }
+.context q { display: block; margin-top: 6px; font-family: "Newsreader", Georgia, serif; font-size: 1.05rem; line-height: 1.45; font-style: italic; quotes: none; }
+.context button { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; padding: 0 4px; }
+.context:not([hidden]) + textarea { padding-top: 6vh; }
 textarea {
   flex: 1; width: 100%; max-width: 680px; margin: 0 auto; padding: 18vh 16px 30vh;
   border: 0; outline: 0; resize: none; background: transparent; color: var(--ink);
@@ -45,7 +50,8 @@ dialog button.go { background: var(--accent); border-color: var(--accent); color
 </style>
 </head>
 <body>
-<textarea id="text" placeholder="A question…" autofocus spellcheck="true" aria-label="Your question"></textarea>
+<div id="context" class="context" hidden></div>
+<textarea id="text" placeholder="A thought…" autofocus spellcheck="true" aria-label="Your thought"></textarea>
 <div class="bar">
   <span id="status">Draft saved on this device</span>
   <span id="count">0 words</span>
@@ -54,7 +60,7 @@ dialog button.go { background: var(--accent); border-color: var(--accent); color
   <button id="publish" class="publish" type="button" disabled>Publish… <span aria-hidden="true">(⌘/Ctrl + Enter)</span></button>
 </div>
 <dialog id="confirm">
-  <h2 id="confirm-title">Publish question</h2>
+  <h2 id="confirm-title">Publish thought</h2>
   <blockquote id="preview"></blockquote>
   <p>Once published, your wording can't be edited. Claude may later fix spelling, grammar and punctuation on the site; your original is kept in the record. GitHub will open with the file ready; press <strong>Commit changes</strong> there to publish.</p>
   <div class="actions">
@@ -94,9 +100,36 @@ text.addEventListener("input", () => {
 });
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
+// Link to an existing thought: ?follows=001 (follow-up) or ?precedes=001 (antecedent).
+const CKEY = "questions-draft-link";
+const params = new URLSearchParams(location.search);
+let link = null;
+if (params.get("follows")) link = { rel: "follows", id: params.get("follows") };
+else if (params.get("precedes")) link = { rel: "precedes", id: params.get("precedes") };
+else link = store(() => JSON.parse(localStorage.getItem(CKEY)));
+if (link && !/^\d+$/.test(link.id)) link = null;
+store(() => link ? localStorage.setItem(CKEY, JSON.stringify(link)) : localStorage.removeItem(CKEY));
+
+function showContext(questions) {
+  const box = document.getElementById("context");
+  if (!link) { box.hidden = true; return; }
+  const q = (questions || []).find(x => x.id === link.id);
+  const words = q ? q.html.replace(/<[^>]+>/g, "").trim() : "";
+  box.innerHTML = "";
+  box.append(document.createTextNode(link.rel === "follows" ? `A follow-up to No. ${link.id}` : `An antecedent of No. ${link.id}`));
+  const x = document.createElement("button");
+  x.type = "button"; x.textContent = "×"; x.title = "Write a standalone thought instead";
+  x.addEventListener("click", () => { link = null; store(() => localStorage.removeItem(CKEY)); history.replaceState(null, "", "write.html"); showContext(); text.focus(); });
+  box.append(x);
+  if (words) { const qq = document.createElement("q"); qq.textContent = words; box.append(qq); }
+  box.hidden = false;
+}
+showContext();
+
 fetch("data.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
   const max = Math.max(0, ...d.questions.map(q => parseInt(q.id, 10) || 0));
   nextId = String(max + 1).padStart(3, "0");
+  showContext(d.questions);
 }).catch(() => {});
 
 function slug(s) {
@@ -107,7 +140,7 @@ function slug(s) {
 function openConfirm() {
   if (publish.disabled) return;
   document.getElementById("preview").textContent = text.value.trim();
-  document.getElementById("confirm-title").textContent = nextId ? `Publish question No. ${nextId}` : "Publish question";
+  document.getElementById("confirm-title").textContent = nextId ? `Publish thought No. ${nextId}` : "Publish thought";
   dlg.showModal();
 }
 
@@ -115,7 +148,8 @@ document.getElementById("go").addEventListener("click", () => {
   const id = nextId || prompt("Number for this question (e.g. 003):", "");
   if (!id) return;
   const today = new Date().toISOString().slice(0, 10);
-  const body = `---\nid: "${id}"\nauthor: ${AUTHOR}\ndate: ${today}\n---\n${text.value.trim()}\n`;
+  const rel = link ? `${link.rel}: "${link.id}"\n` : "";
+  const body = `---\nid: "${id}"\nauthor: ${AUTHOR}\ndate: ${today}\n${rel}---\n${text.value.trim()}\n`;
   const url = `https://github.com/${REPO}/new/main/questions?filename=${encodeURIComponent(`${id}-${slug(text.value)}.md`)}&value=${encodeURIComponent(body)}`;
   window.open(url, "_blank", "noopener");
   dlg.close();
@@ -128,7 +162,9 @@ document.addEventListener("keydown", e => {
 });
 document.getElementById("clear").addEventListener("click", () => {
   if (text.value && !confirm("Discard this draft?")) return;
-  text.value = ""; update(); text.focus();
+  text.value = ""; update();
+  link = null; store(() => localStorage.removeItem(CKEY)); history.replaceState(null, "", "write.html"); showContext();
+  text.focus();
 });
 </script>
 </body>
