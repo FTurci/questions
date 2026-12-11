@@ -27,6 +27,8 @@ function setPref(key, value) {
 const openChains = new Set(pref("open-chains", []));
 let noteOpen = pref("note-open", false);
 let historyOpen = pref("history-open", false);
+let solo = null; // the one chain (group id) shown on its own, if any
+const soloBar = document.getElementById("solo-bar");
 
 function plain(html) { return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(); }
 
@@ -53,6 +55,35 @@ function chip(stance) {
   return el("span", { class: `mark ${stance}`, title: label, role: "img", "aria-label": `Stance: ${label}` });
 }
 
+function groups() {
+  const out = [];
+  order.forEach(({ id }) => {
+    const q = questions.find((x) => x.id === id);
+    const gid = q.chain || q.id;
+    if (!out.length || out[out.length - 1].gid !== gid) out.push({ gid, ids: [] });
+    out[out.length - 1].ids.push(id);
+  });
+  return out;
+}
+
+function showOnly(gid) {
+  solo = gid;
+  if (gid) {
+    openChains.add(gid);
+    setPref("open-chains", [...openChains]);
+  }
+  mode = "read";
+  searchBox.value = "";
+  renderList();
+  showMode();
+  if (gid) {
+    const n = list.querySelectorAll(".group:not([hidden]) .q").length;
+    document.getElementById("solo-label").textContent = n > 1 ? `Showing one chain (${n} thoughts)` : "Showing one thought";
+    window.scrollTo({ top: list.getBoundingClientRect().top + scrollY - 120, behavior: "smooth" });
+  }
+  soloBar.hidden = !gid;
+}
+
 function renderList() {
   list.innerHTML = "";
   let group = null, groupId = null, parts = [];
@@ -72,7 +103,12 @@ function renderList() {
       sync();
     });
     g.sync = sync;
-    g.append(more);
+    const only = el("button", { type: "button", class: "chain-toggle only" }, "Only this chain");
+    only.addEventListener("click", () => showOnly(cid));
+    const row = el("div", { class: "chain-actions" });
+    row.append(more);
+    if (solo !== cid) row.append(only);
+    g.append(row);
     sync();
   };
   order.forEach(({ id }) => {
@@ -81,6 +117,7 @@ function renderList() {
     if (gid !== groupId) {
       finish();
       group = el("li", { class: q.chain ? "group chain" : "group", "data-group": gid });
+      if (solo && solo !== gid) group.hidden = true;
       list.append(group);
       groupId = gid;
       parts = [];
@@ -115,18 +152,31 @@ function indexRow(q, extra) {
 
 function renderIndex(matches) {
   indexList.innerHTML = "";
-  let groupId = null;
-  order.forEach(({ id, depth }) => {
-    const q = questions.find((x) => x.id === id);
-    if (matches && !matches.has(id)) return;
-    const gid = q.chain || q.id;
-    if (q.chain && gid !== groupId && !matches) {
-      const c = chains.find((x) => x.id === q.chain);
-      indexList.append(el("li", { class: "index-head" }, `Chain · ${c.thoughts.length} thoughts`));
-    }
-    groupId = gid;
-    const row = indexRow(q, matches ? matches.get(id) : "");
-    if (q.chain && !matches) row.classList.add("in-chain");
+  if (matches) {
+    order.forEach(({ id }) => {
+      if (matches.has(id)) indexList.append(indexRow(questions.find((x) => x.id === id), matches.get(id)));
+    });
+    markCurrent();
+    return;
+  }
+  groups().forEach(({ gid, ids }) => {
+    const first = questions.find((x) => x.id === ids[0]);
+    const chain = chains.find((c) => c.id === gid);
+    const row = el("li", { class: "index-row chain-row", tabindex: "0", role: "button", "data-group": gid, "data-id": ids[0] });
+    const dots = el("span", { class: "dots" });
+    ids.forEach((i) => {
+      const t = questions.find((x) => x.id === i);
+      dots.append(t.note ? chip(t.note.stance) : el("span", { class: "mark none", title: `No. ${i}: no note yet` }));
+    });
+    row.append(
+      el("span", { class: "q-num" }, ids.length > 3 ? `${ids[0]} +${ids.length - 1}` : ids.join(" · ")),
+      el("span", { class: "index-text" }, excerpt(first, 14)),
+      dots,
+      el("span", { class: "index-extra" }, ids.length > 1 ? `${ids.length} thoughts${chain && chain.note ? " · chain note" : ""}` : "1 thought")
+    );
+    const open = () => { showOnly(gid); select(ids[0]); };
+    row.addEventListener("click", open);
+    row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
     indexList.append(row);
   });
   markCurrent();
@@ -180,7 +230,9 @@ function markCurrent() {
   indexList.classList.toggle("has-focus", !!gid);
   indexList.querySelectorAll(".index-row").forEach((r) => {
     const rq = questions.find((x) => x.id === r.dataset.id);
-    r.classList.toggle("focus", !!rq && (rq.chain || rq.id) === gid);
+    const rg = r.dataset.group || (rq && (rq.chain || rq.id));
+    r.classList.toggle("focus", rg === gid);
+    if (r.dataset.group) r.setAttribute("aria-current", String(rg === gid));
   });
 }
 
@@ -348,6 +400,7 @@ function select(id, push = true) {
     panel.lastChild.append(el("a", { href: "bin.html" }, "Open the bin"));
     return;
   }
+  if (solo && (q.chain || q.id) !== solo) showOnly(null);
   if (push) history.replaceState(null, "", `#q${id}`);
   else if (location.hash !== `#q${id}`) history.replaceState(null, "", `#q${id}`);
   markCurrent();
@@ -399,7 +452,9 @@ fetch("data.json", { cache: "no-cache" })
   })
   .catch(() => (panel.innerHTML = '<p class="placeholder">Could not load the questions.</p>'));
 
+document.getElementById("solo-clear").addEventListener("click", () => showOnly(null));
 document.querySelectorAll(".mode").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.mode === "index" && solo) { solo = null; soloBar.hidden = true; renderList(); }
   mode = b.dataset.mode;
   searchBox.value = "";
   setPref("mode", mode);
