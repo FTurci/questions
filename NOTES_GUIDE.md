@@ -23,6 +23,18 @@ Each question has **one living note**, `notes/<id>.md`. It is revised in place s
 6. One commit per note revised, with the `change` text as the commit message, e.g. `notes/002: Added Butterfield's reply; stance moves from supportive to mixed.`
 7. Run `python scripts/build.py` to check that it builds.
 
+# Chain notes
+
+Linked thoughts form chains. Once a chain has **three or more thoughts**, it gets one note of its own: `chains/<id>.md`, where `<id>` is the first thought of the chain when the note is created. The file name stays the same even if the chain later grows.
+
+1. A chain note is about the chain as a whole: how the thoughts connect and develop, the line or tension that runs through them, and the questions the chain raises that no single thought does. Refer to the individual notes ("see No. 003") instead of repeating them.
+2. It follows the same rules as other notes: revised in place, never deleted, at most about 200 words plus sources, with the same front matter, plus a `thoughts` line listing every thought it covers in reading order:
+   ```
+   thoughts: "001, 003, 005"
+   ```
+3. Write a chain note when a chain first reaches three thoughts. Revise it whenever a thought joins the chain (update `thoughts` and say so in `change`), and on the monthly revision if there is something new.
+4. On the site, every thought in the chain gets a **Whole chain** tab showing this note.
+
 # Correcting questions
 
 Questions are Francesco Turci's own words; their files in `questions/` are never changed. Spelling, grammar and punctuation are fixed in a separate, tracked layer:

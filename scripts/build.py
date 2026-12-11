@@ -105,6 +105,66 @@ def history(rel, current_text):
     return versions
 
 
+def load_note(nf):
+    """A living note (per thought in notes/, per chain in chains/) with its history."""
+    if not nf.exists():
+        return None
+    text = nf.read_text(encoding="utf-8")
+    meta, body = split(text, str(nf))
+    if meta.get("stance") not in STANCES:
+        sys.exit(f"{nf}: stance must be one of {sorted(STANCES)}")
+    rel = str(nf.relative_to(ROOT))
+    return {
+        "updated": meta["updated"],
+        "author": meta["author"],
+        "session": meta.get("session", ""),
+        "stance": meta["stance"],
+        "summary": meta.get("summary", ""),
+        "thoughts": ids(meta.get("thoughts", "")),
+        "html": markdown.markdown(body),
+        "file": rel,
+        "history": list(reversed(history(rel, text))),
+    }
+
+
+def chains(questions, order):
+    """Group linked thoughts into chains and attach chain notes from chains/."""
+    by_id = {q["id"]: q for q in questions}
+    group = {i: i for i in by_id}
+    def find(i):
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+    for q in questions:
+        for p in q["follows"]:
+            group[find(q["id"])] = find(p)
+    members = {}
+    for o in order:  # reading order
+        members.setdefault(find(o["id"]), []).append(o["id"])
+
+    result = []
+    for root, ms in members.items():
+        if len(ms) < 2:
+            continue
+        result.append({"id": ms[0], "thoughts": ms, "note": None})
+    for cf in sorted((ROOT / "chains").glob("*.md")):
+        note = load_note(cf)
+        unknown = [t for t in note["thoughts"] if t not in by_id]
+        if unknown or not note["thoughts"]:
+            sys.exit(f"{cf}: 'thoughts' must list existing thoughts (unknown: {unknown})")
+        chain = next(c for c in result if note["thoughts"][0] in c["thoughts"]) if any(
+            note["thoughts"][0] in c["thoughts"] for c in result) else None
+        if chain is None:
+            sys.exit(f"{cf}: its thoughts are not linked into a chain")
+        if chain["note"] is None or note["updated"] > chain["note"]["updated"]:
+            chain["note"] = note
+    for c in result:
+        for t in c["thoughts"]:
+            by_id[t]["chain"] = c["id"]
+    return result
+
+
 def similarity(a, b):
     """Character-level similarity of two texts (1.0 = identical)."""
     return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
@@ -192,23 +252,7 @@ def build(out):
         qid = meta["id"]
         if any(q["id"] == qid for q in questions):
             sys.exit(f"{qf}: duplicate question id {qid}")
-        note = None
-        nf = ROOT / "notes" / f"{qid}.md"
-        if nf.exists():
-            text = nf.read_text(encoding="utf-8")
-            nmeta, nbody = split(text, str(nf))
-            if nmeta.get("stance") not in STANCES:
-                sys.exit(f"{nf}: stance must be one of {sorted(STANCES)}")
-            note = {
-                "updated": nmeta["updated"],
-                "author": nmeta["author"],
-                "session": nmeta.get("session", ""),
-                "stance": nmeta["stance"],
-                "summary": nmeta.get("summary", ""),
-                "html": markdown.markdown(nbody),
-                "file": str(nf.relative_to(ROOT)),
-                "history": list(reversed(history(str(nf.relative_to(ROOT)), text))),
-            }
+        note = load_note(ROOT / "notes" / f"{qid}.md")
         corr = correction(qid, body)
         questions.append({
             "id": qid,
@@ -223,6 +267,7 @@ def build(out):
             "_precedes": ids(meta.get("precedes", "")),
         })
     order = link(questions)
+    chain_list = chains(questions, order)
 
     out.mkdir(parents=True, exist_ok=True)
     for f in (ROOT / "site").iterdir():
@@ -236,7 +281,7 @@ def build(out):
         for name, h in stamp.items():
             text = text.replace(f'"{name}"', f'"{name}?v={h}"')
         page.write_text(text, encoding="utf-8")
-    (out / "data.json").write_text(json.dumps({"questions": questions, "order": order}, indent=1), encoding="utf-8")
+    (out / "data.json").write_text(json.dumps({"questions": questions, "order": order, "chains": chain_list}, indent=1), encoding="utf-8")
     print(f"Built {len(questions)} questions into {out}")
 
 

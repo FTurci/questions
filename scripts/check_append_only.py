@@ -5,7 +5,7 @@
 - Corrections (corrections/<id>.md) fix only spelling, grammar and
   punctuation of a question. They are added once, never changed, must match
   an existing question, and must keep at least MIN_SIMILARITY of its characters.
-- Notes (notes/<id>.md) are living documents. They may be revised, but never
+- Notes (notes/<id>.md, and chain notes chains/<id>.md) are living documents. They may be revised, but never
   deleted, and every revision must say what changed (a new `change` line and
   an `updated` date), name its author and give a valid stance.
 
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from build import STANCES, parse, similarity, split  # noqa: E402
 
 QUESTION_AUTHOR = "Francesco Turci"
-NOTE = re.compile(r"^notes/\d+\.md$")
+NOTE = re.compile(r"^(notes|chains)/\d+\.md$")
 CORRECTION = re.compile(r"^corrections/(\d+)\.md$")
 MIN_SIMILARITY = 0.93
 
@@ -65,7 +65,8 @@ def main(base, head):
                 errors.append(f"{path}: notes can be revised but not deleted")
                 continue
             meta = parse(path)[0]
-            for field in ("updated", "author", "change"):
+            fields = ("updated", "author", "change") + (("thoughts",) if path.startswith("chains/") else ())
+            for field in fields:
                 if not meta.get(field):
                     errors.append(f"{path}: missing '{field}'")
             if meta.get("stance") not in STANCES:

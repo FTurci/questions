@@ -10,6 +10,8 @@ const list = document.getElementById("question-list");
 const panel = document.getElementById("notes");
 let questions = [];
 let order = [];
+let chains = [];
+let view = "thought";
 
 function excerpt(q, n = 9) {
   const words = q.html.replace(/<[^>]+>/g, "").trim().split(/\s+/);
@@ -130,21 +132,7 @@ function renderThread(q) {
   return box;
 }
 
-function select(id, push = true) {
-  const q = questions.find((x) => x.id === id);
-  if (!q) return;
-  list.querySelectorAll(".q").forEach((li) => li.setAttribute("aria-current", li.dataset.id === id));
-  if (push) history.replaceState(null, "", `#q${id}`);
-
-  panel.innerHTML = "";
-  panel.append(renderThread(q));
-  panel.append(el("h2", {}, `Note on No. ${q.id}`));
-  const n = q.note;
-  if (!n) {
-    panel.append(el("p", { class: "placeholder" }, "No note yet."));
-    return;
-  }
-
+function renderNote(n) {
   const meta = el("div", { class: "note-meta" });
   meta.append(
     chip(n.stance),
@@ -155,10 +143,40 @@ function select(id, push = true) {
   panel.append(meta);
   if (n.summary) panel.append(el("p", { class: "summary" }, n.summary));
   panel.append(el("div", { class: "note-body" }, n.html));
-
   const h = renderHistory(n.history);
   h.append(el("a", { class: "src", href: `${REPO}/commits/main/${n.file}` }, "Full record on GitHub"));
   panel.append(h);
+}
+
+function select(id, push = true) {
+  const q = questions.find((x) => x.id === id);
+  if (!q) return;
+  list.querySelectorAll(".q").forEach((li) => li.setAttribute("aria-current", li.dataset.id === id));
+  if (push) history.replaceState(null, "", `#q${id}`);
+
+  panel.innerHTML = "";
+  const chain = chains.find((c) => c.id === q.chain);
+  if (chain && chain.note) {
+    const tabs = el("div", { class: "tabs", role: "tablist" });
+    [["thought", "This thought"], ["chain", `Whole chain (${chain.thoughts.length})`]].forEach(([v, label]) => {
+      const b = el("button", { type: "button", role: "tab", class: "tab", "aria-selected": String(view === v) }, label);
+      b.addEventListener("click", () => { view = v; select(id, false); });
+      tabs.append(b);
+    });
+    panel.append(tabs);
+  }
+  if (chain && chain.note && view === "chain") {
+    const box = el("nav", { class: "thread", "aria-label": "Thoughts in this chain" });
+    box.append(el("div", { class: "thread-label" }, "Thoughts in this chain"));
+    chain.thoughts.forEach((t) => box.append(threadLink(t)));
+    panel.append(box, el("h2", {}, "Note on the chain"));
+    renderNote(chain.note);
+  } else {
+    panel.append(renderThread(q));
+    panel.append(el("h2", {}, `Note on No. ${q.id}`));
+    if (!q.note) panel.append(el("p", { class: "placeholder" }, "No note yet."));
+    else renderNote(q.note);
+  }
 
   if (window.matchMedia("(max-width: 820px)").matches && push) panel.scrollIntoView({ behavior: "smooth" });
 }
@@ -168,6 +186,7 @@ fetch("data.json", { cache: "no-cache" })
   .then((data) => {
     questions = data.questions;
     order = data.order;
+    chains = data.chains || [];
     renderList();
     const m = location.hash.match(/^#q(\w+)/);
     if (m) select(m[1], false);

@@ -107,3 +107,7 @@ a { color: var(--accent); }
 .thread-add a { color: var(--muted); }
 .thread-add a:hover { color: var(--accent); }
 @media (max-width: 820px) { .q.reply { margin-left: calc(var(--depth) * 12px); } }
+.tabs { display: flex; gap: 4px; margin: -8px 0 20px; border-bottom: 1px solid var(--rule); }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 10px; font: inherit; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
