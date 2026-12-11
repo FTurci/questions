@@ -3,7 +3,7 @@
 Open questions by **Francesco Turci**, each with a note by **Claude** that grows over time.
 
 - **Questions** (`questions/`) are written only by Francesco Turci and are never edited after they are added.
-- **Corrections** (`corrections/<id>.md`): spelling, grammar and punctuation fixes to a question, added by Claude as a separate, tracked layer. The original wording is never changed. The site shows the corrected text, marked "Corrected", with a comparison against the original.
+- **Corrections** (`corrections/<id>.md`): spelling, grammar and punctuation fixes to a question, added by Claude as a separate, tracked layer. The original wording is never changed. The site shows the corrected text; the original stays in the repository.
 - **Notes** (`notes/<id>.md`) are living documents: one per question, revised in place so they always give the current picture. Each version records its date, author, a `change` line saying what changed, and a *stance* towards the question: `supportive`, `critical`, `mixed` or `contextual`.
 - **Change history:** the site rebuilds every committed version of each note from git and shows the history: dates, authors, what changed, how the stance moved, and a word-by-word diff.
 - CI (`.github/workflows/check.yml`) rejects changes to published questions and questions not authored by Francesco Turci. It also rejects deleted notes and revisions without a new `change` line.

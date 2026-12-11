@@ -38,4 +38,4 @@ Questions are Francesco Turci's own words; their files in `questions/` are never
    ```
 2. Fix **only** clear errors of spelling, grammar and punctuation. Do not rephrase, tighten, change word choice, tone or meaning, or "improve" style. When unsure, leave it. If there are no errors, add no file.
 3. A correction is written once and never changed. The check rejects one that changes too much of the text.
-4. The site shows the corrected text, marked "Corrected", with a word-by-word comparison against the original.
+4. The site shows the corrected text without comment; the original stays in the repository.

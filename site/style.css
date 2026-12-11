@@ -95,8 +95,3 @@ a { color: var(--accent); }
   .foot { padding: 8px 16px 32px; }
 }
 .diff .skip { color: var(--muted); }
-.corr-toggle { background: none; border: 0; padding: 0; margin-top: 6px; color: var(--muted); font: inherit; font-size: 0.78rem; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.corr-toggle:hover { color: var(--ink); }
-.corr { margin-top: 10px; cursor: default; }
-.corr .diff { margin-top: 0; font-family: var(--serif); font-size: 1rem; background: var(--panel); }
-.corr-meta { font-size: 0.78rem; color: var(--muted); margin: 6px 0 0; }
